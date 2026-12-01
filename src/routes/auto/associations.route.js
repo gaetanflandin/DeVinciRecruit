@@ -1,30 +1,13 @@
 /**
- * GET /api/associations returns sample association profiles.
+ * GET  /api/associations lists associations stored in MongoDB.
+ * POST /api/associations creates an association in MongoDB.
  */
 import { Router } from 'express'
+import { listAssociations, createAssociation } from '../../controllers/association.controller.js'
 
 const router = Router()
 
-// Sample data for the lab; no database connection is needed.
-const associations = [
-  {
-    id: 1,
-    name: 'Vinci Racing Team',
-    description: 'A student team bringing together motorsport and engineering enthusiasts.',
-    category: 'Engineering',
-    logoUrl: 'https://example.com/logos/vinci-racing-team.png'
-  },
-  {
-    id: 2,
-    name: 'De Vinci Coding Club (sample)',
-    description: 'A sample association for students interested in programming and software projects.',
-    category: 'Technology',
-    logoUrl: 'https://example.com/logos/coding-club.png'
-  }
-]
-
-router.get('/api/associations', (_req, res) => {
-  res.status(200).json(associations)
-})
+router.get('/api/associations', listAssociations)
+router.post('/api/associations', createAssociation)
 
 export default router

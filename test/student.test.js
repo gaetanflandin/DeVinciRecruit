@@ -1,9 +1,18 @@
 import request from 'supertest'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import app from '../src/app.js'
+import Student from '../src/models/student.model.js'
+import Counter from '../src/models/counter.model.js'
+import { connectToDb, disconnectFromDb } from '../src/db/mongo.js'
 
 // Constante pour faciliter les changements d'URL
 const BASE = '/api/students'
+
+// Base séparée sur le même cluster, pour ne jamais supprimer les vraies données
+const TEST_DB = 'devincirecruit_test_students'
+
+// Un id qui n'existe pas (les ids commencent à 1)
+const UNKNOWN_ID = 999999
 
 // Modèle de base valide pour éviter de tout réécrire à chaque test
 const validStudent = {
@@ -13,7 +22,19 @@ const validStudent = {
   year: '3'
 }
 
-describe('Students API', () => {
+describe.skipIf(!process.env.MONGODB_URI)('Students API', () => {
+  beforeAll(async () => {
+    await connectToDb(TEST_DB)
+    await Student.deleteMany({})
+    await Counter.deleteMany({})
+  })
+
+  afterAll(async () => {
+    await Student.deleteMany({})
+    await Counter.deleteMany({})
+    await disconnectFromDb()
+  })
+
   it('GET should return an array', async () => {
     const res = await request(app).get(BASE)
     expect(res.status).toBe(200)
@@ -45,7 +66,13 @@ describe('Students API', () => {
   })
 
   it('GET /:id should return 404 if not found', async () => {
-    const res = await request(app).get(`${BASE}/9999`)
+    const res = await request(app).get(`${BASE}/${UNKNOWN_ID}`)
+    expect(res.status).toBe(404)
+    expect(res.body).toHaveProperty('error', 'Student not found')
+  })
+
+  it('GET /:id should return 404 if the id is not a number', async () => {
+    const res = await request(app).get(`${BASE}/abc`)
     expect(res.status).toBe(404)
     expect(res.body).toHaveProperty('error', 'Student not found')
   })
@@ -64,6 +91,20 @@ describe('Students API', () => {
     expect(res.body.school).toBe(validStudent.school)
   })
 
+  it('PUT /:id should return 400 for invalid fields', async () => {
+    const created = await request(app).post(BASE).send(validStudent)
+    const res = await request(app)
+      .put(`${BASE}/${created.body.id}`)
+      .send({ year: '' })
+    expect(res.status).toBe(400)
+    expect(res.body).toHaveProperty('error', 'Invalid fields')
+  })
+
+  it('PUT /:id should return 404 if not found', async () => {
+    const res = await request(app).put(`${BASE}/${UNKNOWN_ID}`).send({ year: '5' })
+    expect(res.status).toBe(404)
+  })
+
   it('DELETE /:id should delete the student', async () => {
     // 1. On crée un étudiant
     const created = await request(app)
@@ -75,5 +116,10 @@ describe('Students API', () => {
     // 3. On vérifie qu'il a bien disparu
     const getRes = await request(app).get(`${BASE}/${created.body.id}`)
     expect(getRes.status).toBe(404)
+  })
+
+  it('DELETE /:id should return 404 if not found', async () => {
+    const res = await request(app).delete(`${BASE}/${UNKNOWN_ID}`)
+    expect(res.status).toBe(404)
   })
 })
