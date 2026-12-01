@@ -34,7 +34,8 @@ describe.skipIf(!process.env.MONGODB_URI)('Associations API (integration)', () =
       .post('/api/associations')
       .send(newAssociation)
     expect(createRes.status).toBe(201)
-    expect(createRes.body).toHaveProperty('_id')
+    expect(createRes.body.id).toEqual(expect.any(Number))
+    expect(createRes.body).not.toHaveProperty('_id')
     expect(createRes.body).toMatchObject(newAssociation)
 
     // List all associations

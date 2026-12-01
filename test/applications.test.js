@@ -1,6 +1,39 @@
 import request from 'supertest'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import app from '../src/app.js'
+import Association from '../src/models/association.model.js'
+import Counter from '../src/models/counter.model.js'
+import { connectToDb, disconnectFromDb } from '../src/db/mongo.js'
+
+// Associations now live in MongoDB: this file uses its own test database,
+// with the two sample associations (ids 1 and 2) that the tests rely on.
+const TEST_DB = 'devincirecruit_test_applications'
+const skip = !process.env.MONGODB_URI
+
+beforeAll(async () => {
+  if (skip) return
+  await connectToDb(TEST_DB)
+  await Association.deleteMany({})
+  await Counter.deleteMany({})
+  await Association.create({
+    name: 'Vinci Racing Team',
+    description: 'A student team bringing together motorsport and engineering enthusiasts.',
+    category: 'Engineering',
+    logoUrl: 'https://example.com/logos/vinci-racing-team.png'
+  })
+  await Association.create({
+    name: 'De Vinci Coding Club (sample)',
+    description: 'A sample association for students interested in programming and software projects.',
+    category: 'Technology',
+    logoUrl: 'https://example.com/logos/coding-club.png'
+  })
+})
+
+afterAll(async () => {
+  if (skip) return
+  await Association.deleteMany({})
+  await disconnectFromDb()
+})
 
 const BASE = '/api/applications'
 
@@ -21,7 +54,7 @@ const createApplication = (overrides = {}) =>
     .post(BASE)
     .send({ ...validApplication, email: `user${Date.now()}${Math.random()}@example.com`, ...overrides })
 
-describe('Applications API - GET', () => {
+describe.skipIf(skip)('Applications API - GET', () => {
   it('GET should return an array', async () => {
     const res = await request(app).get(BASE)
     expect(res.status).toBe(200)
@@ -49,7 +82,7 @@ describe('Applications API - GET', () => {
   })
 })
 
-describe('Applications API - POST', () => {
+describe.skipIf(skip)('Applications API - POST', () => {
   it('POST should create an application', async () => {
     const res = await request(app).post(BASE).send(validApplication)
     expect(res.status).toBe(201)
@@ -113,7 +146,7 @@ describe('Applications API - POST', () => {
   })
 })
 
-describe('Applications API - PUT', () => {
+describe.skipIf(skip)('Applications API - PUT', () => {
   it('PUT should update the status and fields', async () => {
     const created = await createApplication()
     const res = await request(app)
@@ -179,7 +212,7 @@ describe('Applications API - PUT', () => {
   })
 })
 
-describe('Applications API - DELETE', () => {
+describe.skipIf(skip)('Applications API - DELETE', () => {
   it('DELETE should remove the application', async () => {
     const created = await createApplication()
     const res = await request(app).delete(`${BASE}/${created.body.id}`)

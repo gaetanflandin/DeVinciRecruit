@@ -3,7 +3,7 @@
  * GET /api/applications, GET /api/applications/:id, POST, PUT /:id, DELETE /:id
  */
 import express from 'express'
-import { associations } from './associations.route.js'
+import { findAssociationById } from '../../controllers/association.controller.js'
 
 const router = express.Router()
 
@@ -25,8 +25,6 @@ const validateYear = (year) =>
   Number.isInteger(year) && year >= 1 && year <= 5 ? null : 'Year must be an integer between 1 and 5'
 const validateMotivation = (motivation) =>
   clean(motivation).length >= 20 ? null : 'Motivation must be at least 20 characters'
-
-const findAssociation = (id) => associations.find((a) => a.id === Number(id))
 
 const isDuplicate = (email, associationId, ignoreId = null) =>
   applications.some(
@@ -54,7 +52,7 @@ router.get(`${BASE}/:id`, (req, res) => {
 })
 
 // POST a new application (a student fills in an association's form)
-router.post(BASE, (req, res) => {
+router.post(BASE, async (req, res, next) => {
   const body = req.body ?? {}
 
   const missing = REQUIRED_FIELDS.filter((field) => isEmpty(body[field]))
@@ -62,7 +60,13 @@ router.post(BASE, (req, res) => {
     return res.status(400).json({ error: 'Missing required fields', fields: missing })
   }
 
-  const association = findAssociation(body.associationId)
+  // The association is looked up in MongoDB
+  let association
+  try {
+    association = await findAssociationById(body.associationId)
+  } catch (err) {
+    return next(err)
+  }
   if (!association) {
     return res.status(404).json({ error: 'Association not found' })
   }
