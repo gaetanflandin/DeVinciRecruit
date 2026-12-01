@@ -28,6 +28,11 @@ const validateMotivation = (motivation) =>
 
 const findAssociation = (id) => associations.find((a) => a.id === Number(id))
 
+// Used by forms.route.js: a form cannot be deleted while applications reference it
+export function hasApplicationsForForm (formId) {
+  return applications.some((a) => Number(a.formId) === formId)
+}
+
 const isDuplicate = (email, associationId, ignoreId = null) =>
   applications.some(
     (a) => a.email === email && a.associationId === associationId && a.id !== ignoreId
@@ -159,6 +164,39 @@ router.put(`${BASE}/:id`, (req, res) => {
   updated.updatedAt = new Date().toISOString()
   applications[index] = updated
   res.status(200).json(updated)
+})
+
+// PATCH a recruitment decision (DEMO ONLY: headers simulate identity and role)
+router.patch(`${BASE}/:id/decision`, (req, res, next) => {
+  const decidedBy = req.get('X-Demo-User-Id')?.trim()
+  if (req.get('X-Demo-Role') !== 'president' || !decidedBy) {
+    return next(Object.assign(new Error('A demo president identity is required'), { status: 403 }))
+  }
+
+  const id = Number(req.params.id)
+  const application = /^[1-9]\d*$/.test(req.params.id) && Number.isSafeInteger(id)
+    ? applications.find((a) => a.id === id)
+    : undefined
+  if (!application) {
+    return next(Object.assign(new Error('Application not found'), { status: 404 }))
+  }
+
+  const decision = req.body?.decision
+  if (!['accepted', 'rejected', 'pending'].includes(decision)) {
+    return next(Object.assign(new Error('decision must be accepted, rejected or pending'), { status: 400 }))
+  }
+
+  application.status = decision
+  application.decidedBy = decision === 'pending' ? null : decidedBy
+  application.decidedAt = decision === 'pending' ? null : new Date().toISOString()
+
+  // Return only decision fields; never copy request notes or other private data
+  res.status(200).json({
+    id: application.id,
+    status: application.status,
+    decidedBy: application.decidedBy,
+    decidedAt: application.decidedAt
+  })
 })
 
 // DELETE an application
