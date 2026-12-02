@@ -3,11 +3,9 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import app from '../src/app.js'
 import Association from '../src/models/association.model.js'
 import Counter from '../src/models/counter.model.js'
-import { connectToDb, disconnectFromDb } from '../src/db/mongo.js'
+import { openTestDb, closeTestDb } from './testDb.js'
 
-// Separate database on the same cluster, so real data is never deleted.
-const TEST_DB = 'devincirecruit_test_associations'
-const skip = !process.env.MONGODB_URI
+// Each suite uses a uniquely named local test database.
 
 const base = '/api/associations'
 const validProfile = {
@@ -32,12 +30,11 @@ const sampleAssociations = [
 ]
 
 beforeAll(async () => {
-  if (!skip) await connectToDb(TEST_DB)
+  await openTestDb('associations')
 })
 
 // Fresh fixture for every test: the two sample associations get ids 1 and 2.
 beforeEach(async () => {
-  if (skip) return
   await Association.deleteMany({})
   await Counter.deleteMany({})
   for (const association of sampleAssociations) {
@@ -46,12 +43,11 @@ beforeEach(async () => {
 })
 
 afterAll(async () => {
-  if (skip) return
   await Association.deleteMany({})
-  await disconnectFromDb()
+  await closeTestDb()
 })
 
-describe.skipIf(skip)('Associations CRUD API', () => {
+describe('Associations CRUD API', () => {
   it('returns HTTP 200 and a JSON array', async () => {
     const res = await request(app).get(base)
 
@@ -82,7 +78,7 @@ describe.skipIf(skip)('Associations CRUD API', () => {
   })
 })
 
-describe.skipIf(skip)('Association mutations and lookup', () => {
+describe('Association mutations and lookup', () => {
   it('retrieves an association by ID', async () => {
     const res = await request(app).get(`${base}/1`)
     expect(res.status).toBe(200)

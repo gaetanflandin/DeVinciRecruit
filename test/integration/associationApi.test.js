@@ -3,10 +3,9 @@ import request from 'supertest'
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import app from '../../src/app.js'
 import Association from '../../src/models/association.model.js'
-import { connectToDb, disconnectFromDb } from '../../src/db/mongo.js'
+import { openTestDb, closeTestDb } from '../testDb.js'
 
-// Separate database on the same cluster, so real data is never deleted.
-const TEST_DB = 'devincirecruit_test_integration'
+// Each suite uses a uniquely named local test database.
 
 const newAssociation = {
   name: 'Vinci Racing Team',
@@ -15,9 +14,9 @@ const newAssociation = {
   logoUrl: 'https://example.com/logos/vinci-racing-team.png'
 }
 
-describe.skipIf(!process.env.MONGODB_URI)('Associations API (integration)', () => {
+describe('Associations API (integration)', () => {
   beforeAll(async () => {
-    await connectToDb(TEST_DB)
+    await openTestDb('association_int')
   })
 
   beforeEach(async () => {
@@ -25,7 +24,7 @@ describe.skipIf(!process.env.MONGODB_URI)('Associations API (integration)', () =
   })
 
   afterAll(async () => {
-    await disconnectFromDb()
+    await closeTestDb()
   })
 
   it('creates an association and then returns it in the list', async () => {

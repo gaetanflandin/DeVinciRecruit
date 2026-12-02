@@ -31,4 +31,4 @@ associationSchema.pre('save', async function () {
   }
 })
 
-export default mongoose.model('Association', associationSchema, 'associations')
+export default mongoose.models.Association || mongoose.model('Association', associationSchema, 'associations')

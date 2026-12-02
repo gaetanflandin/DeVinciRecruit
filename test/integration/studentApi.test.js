@@ -4,10 +4,9 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import app from '../../src/app.js'
 import Student from '../../src/models/student.model.js'
 import Counter from '../../src/models/counter.model.js'
-import { connectToDb, disconnectFromDb } from '../../src/db/mongo.js'
+import { openTestDb, closeTestDb } from '../testDb.js'
 
-// Separate database on the same cluster, so real data is never deleted.
-const TEST_DB = 'devincirecruit_test_student_int'
+// Each suite uses a uniquely named local test database.
 
 const newStudent = {
   name: 'Alice Martin',
@@ -16,9 +15,9 @@ const newStudent = {
   year: '3'
 }
 
-describe.skipIf(!process.env.MONGODB_URI)('Students API (integration)', () => {
+describe('Students API (integration)', () => {
   beforeAll(async () => {
-    await connectToDb(TEST_DB)
+    await openTestDb('student_int')
   })
 
   beforeEach(async () => {
@@ -27,7 +26,7 @@ describe.skipIf(!process.env.MONGODB_URI)('Students API (integration)', () => {
   })
 
   afterAll(async () => {
-    await disconnectFromDb()
+    await closeTestDb()
   })
 
   it('creates a student and then returns it in the list', async () => {
