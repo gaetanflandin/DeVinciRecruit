@@ -1,4 +1,5 @@
 import Student from '../models/student.model.js'
+import { hasInterviewsForStudent } from './interview.controller.js'
 import {
   STUDENT_FIELDS,
   hasAllStudentFields,
@@ -96,6 +97,10 @@ export async function deleteStudent (req, res, next) {
   try {
     const id = parseId(req.params.id)
     if (id === null) return res.status(404).json(NOT_FOUND)
+    // A student booked on an interview cannot be deleted (reference integrity).
+    if (await Student.exists({ id, ...NOT_DELETED }) && await hasInterviewsForStudent(id)) {
+      return res.status(409).json({ error: 'Student is referenced' })
+    }
     const deleted = await Student.findOneAndUpdate({ id, ...NOT_DELETED }, { deletedAt: new Date() })
     if (!deleted) return res.status(404).json(NOT_FOUND)
     res.status(204).end()

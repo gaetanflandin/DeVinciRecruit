@@ -12,6 +12,18 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      mongodb-test:
+        image: mongo:7
+        ports:
+          - 127.0.0.1:27027:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval \"db.adminCommand('ping').ok\""
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      MONGODB_TEST_URI: mongodb://127.0.0.1:27027
 
     steps:
       # 1) Checkout source
@@ -22,7 +34,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 20.19.0
           cache: npm
           cache-dependency-path: backend/package-lock.json
 

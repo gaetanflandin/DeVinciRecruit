@@ -1,18 +1,15 @@
 import request from 'supertest'
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import app from '../src/app.js'
 import Association from '../src/models/association.model.js'
 import Counter from '../src/models/counter.model.js'
-import { connectToDb, disconnectFromDb } from '../src/db/mongo.js'
+import { openTestDb, closeTestDb } from './testDb.js'
 
 // Associations now live in MongoDB: this file uses its own test database,
 // with the two sample associations (ids 1 and 2) that the tests rely on.
-const TEST_DB = 'devincirecruit_test_applications'
-const skip = !process.env.MONGODB_URI
 
 beforeAll(async () => {
-  if (skip) return
-  await connectToDb(TEST_DB)
+  await openTestDb('applications')
   await Association.deleteMany({})
   await Counter.deleteMany({})
   await Association.create({
@@ -30,12 +27,16 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  if (skip) return
   await Association.deleteMany({})
-  await disconnectFromDb()
+  await closeTestDb()
 })
 
 const BASE = '/api/applications'
+
+beforeEach(async () => {
+  const response = await request(app).get(BASE)
+  for (const application of response.body) await request(app).delete(`${BASE}/${application.id}`)
+})
 
 const validApplication = {
   associationId: 1,
@@ -54,7 +55,7 @@ const createApplication = (overrides = {}) =>
     .post(BASE)
     .send({ ...validApplication, email: `user${Date.now()}${Math.random()}@example.com`, ...overrides })
 
-describe.skipIf(skip)('Applications API - GET', () => {
+describe('Applications API - GET', () => {
   it('GET should return an array', async () => {
     const res = await request(app).get(BASE)
     expect(res.status).toBe(200)
@@ -82,7 +83,7 @@ describe.skipIf(skip)('Applications API - GET', () => {
   })
 })
 
-describe.skipIf(skip)('Applications API - POST', () => {
+describe('Applications API - POST', () => {
   it('POST should create an application', async () => {
     const res = await request(app).post(BASE).send(validApplication)
     expect(res.status).toBe(201)
@@ -132,6 +133,7 @@ describe.skipIf(skip)('Applications API - POST', () => {
   })
 
   it('POST should return 409 for a duplicate email in the same association', async () => {
+    await request(app).post(BASE).send(validApplication)
     const res = await request(app)
       .post(BASE)
       .send({ ...validApplication, email: 'ALICE.MARTIN@example.com' })
@@ -139,6 +141,7 @@ describe.skipIf(skip)('Applications API - POST', () => {
   })
 
   it('POST should allow the same email for another association', async () => {
+    await request(app).post(BASE).send(validApplication)
     const res = await request(app)
       .post(BASE)
       .send({ ...validApplication, associationId: 2 })
@@ -146,20 +149,20 @@ describe.skipIf(skip)('Applications API - POST', () => {
   })
 })
 
-describe.skipIf(skip)('Applications API - PUT', () => {
+describe('Applications API - PUT', () => {
   it('PUT should update the status and fields', async () => {
     const created = await createApplication()
     const res = await request(app)
       .put(`${BASE}/${created.body.id}`)
       .send({
-        status: 'accepted',
+        status: 'interview',
         firstName: 'Alicia',
         email: `new${Date.now()}@example.com`,
         year: '5',
         motivation: 'Nouvelle motivation suffisamment longue pour passer.'
       })
     expect(res.status).toBe(200)
-    expect(res.body.status).toBe('accepted')
+    expect(res.body.status).toBe('interview')
     expect(res.body.firstName).toBe('Alicia')
     expect(res.body.year).toBe(5)
     expect(res.body).toHaveProperty('updatedAt')
@@ -212,7 +215,7 @@ describe.skipIf(skip)('Applications API - PUT', () => {
   })
 })
 
-describe.skipIf(skip)('Applications API - DELETE', () => {
+describe('Applications API - DELETE', () => {
   it('DELETE should remove the application', async () => {
     const created = await createApplication()
     const res = await request(app).delete(`${BASE}/${created.body.id}`)

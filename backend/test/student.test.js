@@ -3,13 +3,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import app from '../src/app.js'
 import Student from '../src/models/student.model.js'
 import Counter from '../src/models/counter.model.js'
-import { connectToDb, disconnectFromDb } from '../src/db/mongo.js'
+import { openTestDb, closeTestDb } from './testDb.js'
 
 // Constante pour faciliter les changements d'URL
 const BASE = '/api/students'
 
 // Base séparée sur le même cluster, pour ne jamais supprimer les vraies données
-const TEST_DB = 'devincirecruit_test_students'
 
 // Un id qui n'existe pas (les ids commencent à 1)
 const UNKNOWN_ID = 999999
@@ -36,9 +35,9 @@ const uniqueStudent = (overrides = {}) => {
   }
 }
 
-describe.skipIf(!process.env.MONGODB_URI)('Students API', () => {
+describe('Students API', () => {
   beforeAll(async () => {
-    await connectToDb(TEST_DB)
+    await openTestDb('students')
     await Student.deleteMany({})
     await Counter.deleteMany({})
     await Student.init() // makes sure the unique indexes exist
@@ -47,7 +46,7 @@ describe.skipIf(!process.env.MONGODB_URI)('Students API', () => {
   afterAll(async () => {
     await Student.deleteMany({})
     await Counter.deleteMany({})
-    await disconnectFromDb()
+    await closeTestDb()
   })
 
   it('GET should return an array', async () => {

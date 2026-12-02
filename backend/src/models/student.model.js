@@ -37,4 +37,4 @@ studentSchema.pre('save', async function () {
   }
 })
 
-export default mongoose.model('Student', studentSchema, 'students')
+export default mongoose.models.Student || mongoose.model('Student', studentSchema, 'students')

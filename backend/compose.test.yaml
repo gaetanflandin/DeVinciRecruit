@@ -1,0 +1,12 @@
+services:
+  mongodb-test:
+    image: mongo:7
+    ports:
+      - "127.0.0.1:27027:27017"
+    tmpfs:
+      - /data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
