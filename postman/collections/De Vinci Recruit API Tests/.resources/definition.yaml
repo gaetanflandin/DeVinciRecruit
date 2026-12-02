@@ -1,0 +1,5 @@
+$kind: collection
+description: "Lab 6: in-memory association profiles CRUD. Run requests in order; POST saves associationId for GET, PUT and DELETE. Restarting the server resets sample data. POST and PUT require all four profile fields; IDs are server-generated. Logo URLs are placeholders."
+variables:
+  baseUrl: http://localhost:3000
+  associationId: "1"

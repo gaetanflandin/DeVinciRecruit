@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base_url}}/api/students/{{student_id}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+        pm.response.to.have.status(200);
+      });
+
+      pm.test("Returns the student that was just created", function () {
+        const student = pm.response.json();
+        pm.expect(student.id).to.eql(Number(pm.collectionVariables.get("student_id")));
+        pm.expect(student.email).to.eql(pm.collectionVariables.get("student_email"));
+      });
+    language: text/javascript
+order: 3000

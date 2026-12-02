@@ -1,7 +1,16 @@
+# Use this workspace to collaborate
 workspace:
   id: c5a9e95f-575f-400c-8134-cac0793b732f
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
 cloudResources:
   collections:
-    ../postman/collections/DevinciRrecruit API Test: 59432906-be45d204-c215-4cf6-9dc2-e72c7741f793
-  globals:
-    ../postman/globals/workspace.globals.yaml: e91a0bb7-e1b3-4e28-885b-25039b2e41f3
+    ../postman/collections/De Vinci Recruit API Tests: 56a3e359-9f7f-473f-8f67-9a820945046d
+    ../postman/collections/DeVinciRecruit Students API: ebc1d2e6-6c49-44f7-8088-66dafa6f77ed
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

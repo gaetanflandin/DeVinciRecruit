@@ -1,0 +1,37 @@
+$kind: http-request
+url: "{{base_url}}/api/students"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "firstName": "John",
+      "lastName": "Doe",
+      "email": "john.doe.{{$timestamp}}@edu.devinci.fr",
+      "studentId": "E{{$timestamp}}",
+      "program": "Data & IA",
+      "year": 2
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 201", function () {
+        pm.response.to.have.status(201);
+      });
+
+      pm.test("Student follows the SDD model, with a numeric id", function () {
+        const student = pm.response.json();
+        pm.expect(student.id).to.be.a("number");
+        pm.expect(student).to.not.have.property("_id");
+        pm.expect(student).to.include.all.keys("firstName", "lastName", "email", "studentId", "program", "year", "createdAt");
+        pm.expect(student.firstName).to.eql("John");
+        pm.expect(student.year).to.eql(2);
+      });
+
+      // Saves the new id and email so the next requests (get / put / delete) use them.
+      pm.collectionVariables.set("student_id", pm.response.json().id);
+      pm.collectionVariables.set("student_email", pm.response.json().email);
+    language: text/javascript
+order: 2000

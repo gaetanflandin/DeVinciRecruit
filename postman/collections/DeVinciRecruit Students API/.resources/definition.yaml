@@ -1,0 +1,6 @@
+$kind: collection
+description: ""
+variables:
+  base_url: http://localhost:3000
+  student_id: "1"
+  student_email: ""

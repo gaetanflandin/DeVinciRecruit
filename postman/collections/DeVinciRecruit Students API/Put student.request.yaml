@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{base_url}}/api/students/{{student_id}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "year": 3
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+        pm.response.to.have.status(200);
+      });
+
+      pm.test("Only the year was changed", function () {
+        const student = pm.response.json();
+        pm.expect(student.year).to.eql(3);
+        pm.expect(student.program).to.eql("Data & IA");
+      });
+    language: text/javascript
+order: 4000

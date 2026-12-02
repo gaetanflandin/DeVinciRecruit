@@ -9,6 +9,9 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
 
     steps:
       # 1) Checkout source
@@ -21,6 +24,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: backend/package-lock.json
 
       # 3) Install dependencies
       - name: Install dependencies
@@ -40,4 +44,4 @@ jobs:
         if: always()
         with:
           name: coverage-report
-          path: coverage
+          path: backend/coverage
