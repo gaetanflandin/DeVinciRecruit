@@ -1,6 +1,17 @@
 import request from 'supertest'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import Association from '../src/models/association.model.js'
+import Student from '../src/models/student.model.js'
+import { openTestDb, closeTestDb } from './testDb.js'
 import app from '../src/app.js'
+
+beforeAll(async () => {
+  await openTestDb('interviews')
+  await Association.create({ name: 'Test', description: 'Test', category: 'Test', logoUrl: 'https://example.com' })
+  await Student.create({ name: 'Test', email: 'test@example.com', school: 'ESILV', year: '3' })
+  await request(app).post('/api/interviews').send({ associationId: 1, roomId: 1, date: '2026-12-10', startTime: '10:00', endTime: '10:30' })
+})
+afterAll(closeTestDb)
 
 // Constante pour faciliter les changements d'URL
 const BASE = '/api/interviews'

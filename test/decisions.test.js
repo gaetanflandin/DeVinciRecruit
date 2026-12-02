@@ -102,4 +102,12 @@ describe('Recruitment decisions', () => {
       expect((await request(app).get(`/api/applications/${application.id}`)).body).toEqual(application)
     }
   )
+  it('rejects final status changes through PUT and preserves decision metadata', async () => {
+    expect((await request(app).put(`/api/applications/${application.id}`).send({ status: 'accepted' })).status).toBe(403)
+    await request(app).patch(endpoint(application.id)).set(president).send({ decision: 'accepted' })
+    const res = await request(app).put(`/api/applications/${application.id}`).send({ status: 'pending' })
+    expect(res.status).toBe(403)
+    const stored = await request(app).get(`/api/applications/${application.id}`)
+    expect(stored.body).toMatchObject({ status: 'accepted', decidedBy: 'president-1', decidedAt: expect.any(String) })
+  })
 })

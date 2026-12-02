@@ -3,6 +3,7 @@
  * GET /api/applications, GET /api/applications/:id, POST, PUT /:id, DELETE /:id
  */
 import express from 'express'
+import { findFormById } from './forms.route.js'
 import { findAssociationById } from '../../controllers/association.controller.js'
 
 const router = express.Router()
@@ -34,6 +35,10 @@ const isDuplicate = (email, associationId, ignoreId = null) =>
   applications.some(
     (a) => a.email === email && a.associationId === associationId && a.id !== ignoreId
   )
+
+export function hasApplicationsForAssociation (id) {
+  return applications.some(application => application.associationId === id)
+}
 
 // GET all applications (optional filter: ?associationId=1)
 router.get(BASE, (req, res) => {
@@ -75,6 +80,13 @@ router.post(BASE, async (req, res, next) => {
     return res.status(404).json({ error: 'Association not found' })
   }
 
+  if (body.formId !== undefined) {
+    if (!Number.isSafeInteger(body.formId) || body.formId < 1) return res.status(400).json({ error: 'Invalid formId' })
+    const form = findFormById(body.formId)
+    if (!form) return res.status(404).json({ error: 'Application form not found' })
+    if (form.associationId !== association.id) return res.status(400).json({ error: 'Form does not belong to association' })
+  }
+
   // Accepts 4 or "4" (the students route stores year as a string)
   const year = Number(body.year)
   const error =
@@ -94,6 +106,7 @@ router.post(BASE, async (req, res, next) => {
     id: nextId++,
     associationId: association.id,
     associationName: association.name,
+    ...(body.formId !== undefined ? { formId: body.formId } : {}),
     firstName: clean(body.firstName),
     lastName: clean(body.lastName),
     email,
@@ -153,6 +166,9 @@ router.put(`${BASE}/:id`, (req, res) => {
   if (body.status !== undefined) {
     if (!STATUSES.includes(body.status)) {
       return res.status(400).json({ error: `Status must be one of: ${STATUSES.join(', ')}` })
+    }
+    if (body.status !== current.status && (['accepted', 'rejected'].includes(body.status) || ['accepted', 'rejected'].includes(current.status))) {
+      return res.status(403).json({ error: 'Use the decision endpoint to change a final decision' })
     }
     updated.status = body.status
   }

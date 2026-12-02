@@ -507,247 +507,6 @@
       ]
     },
     {
-      "name": "Applications",
-      "item": [
-        {
-          "name": "GET all applications",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Response is an array\", function () {",
-                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/applications",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "applications"
-              ]
-            }
-          }
-        },
-        {
-          "name": "POST applications",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 201\", function () {",
-                  "  pm.response.to.have.status(201);",
-                  "});",
-                  "pm.test(\"Response has an id\", function () {",
-                  "  pm.expect(pm.response.json()).to.have.property(\"id\");",
-                  "});",
-                  "if (pm.response.code === 201 && Number.isSafeInteger(pm.response.json().id) && pm.response.json().id > 0) pm.collectionVariables.set('applicationId', pm.response.json().id);",
-                  "pm.test('Created id is a positive integer', function () { pm.expect(pm.response.json().id).to.be.a('number').and.above(0); });",
-                  "pm.test('Association matches created association', function () { pm.expect(pm.response.json().associationId).to.eql(Number(pm.collectionVariables.get('associationId'))); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/applications",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "applications"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"associationId\": {{associationId}},\n  \"firstName\": \"Lina\",\n  \"lastName\": \"Dupont\",\n  \"email\": \"lina.{{runId}}@example.com\",\n  \"year\": 4,\n  \"major\": \"Data & IA\",\n  \"motivation\": \"Je veux rejoindre l'association pour apprendre et m'investir.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "GET applications by id",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Returns the requested resource', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('applicationId'))); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/applications/{{applicationId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "applications",
-                "{{applicationId}}"
-              ]
-            }
-          }
-        },
-        {
-          "name": "GET applications unknown id (404)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 404\", function () {",
-                  "  pm.response.to.have.status(404);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/applications/not-an-id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "applications",
-                "not-an-id"
-              ]
-            }
-          }
-        },
-        {
-          "name": "POST applications missing fields (400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 400\", function () {",
-                  "  pm.response.to.have.status(400);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/applications",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "applications"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "PUT applications",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Updated status', function () { pm.expect(pm.response.json().status).to.eql('interview'); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/applications/{{applicationId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "applications",
-                "{{applicationId}}"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"interview\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
       "name": "Forms",
       "item": [
         {
@@ -960,6 +719,248 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"associationId\": {{associationId}},\n  \"title\": \"Updated recruitment\",\n  \"fields\": [{\"name\": \"motivation\", \"type\": \"textarea\", \"required\": true}],\n  \"openDate\": \"2040-01-01\",\n  \"closeDate\": \"2040-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "item": [
+        {
+          "name": "GET all applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response is an array\", function () {",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Response has an id\", function () {",
+                  "  pm.expect(pm.response.json()).to.have.property(\"id\");",
+                  "});",
+                  "if (pm.response.code === 201 && Number.isSafeInteger(pm.response.json().id) && pm.response.json().id > 0) pm.collectionVariables.set('applicationId', pm.response.json().id);",
+                  "pm.test('Created id is a positive integer', function () { pm.expect(pm.response.json().id).to.be.a('number').and.above(0); });",
+                  "pm.test('Association matches created association', function () { pm.expect(pm.response.json().associationId).to.eql(Number(pm.collectionVariables.get('associationId'))); });",
+                  "pm.test('Application references the created form', function () { pm.expect(pm.response.json().formId).to.eql(Number(pm.collectionVariables.get('formId'))); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"associationId\": {{associationId}},\n  \"formId\": {{formId}},\n  \"firstName\": \"Lina\",\n  \"lastName\": \"Dupont\",\n  \"email\": \"lina.{{runId}}@example.com\",\n  \"year\": 4,\n  \"major\": \"Data & IA\",\n  \"motivation\": \"Je veux rejoindre l'association pour apprendre et m'investir.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET applications by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns the requested resource', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('applicationId'))); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/{{applicationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "{{applicationId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET applications unknown id (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/not-an-id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "not-an-id"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST applications missing fields (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Updated status', function () { pm.expect(pm.response.json().status).to.eql('interview'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/{{applicationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "{{applicationId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"interview\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1655,37 +1656,6 @@
           }
         },
         {
-          "name": "DELETE forms",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 204\", function () { pm.response.to.have.status(204); });",
-                  "pm.test('Empty response', function () { pm.expect(pm.response.text()).to.eql(''); });",
-                  "if (pm.response.code === 204) pm.collectionVariables.set('formId', '__not_created__');"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/forms/{{formId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "forms",
-                "{{formId}}"
-              ]
-            }
-          }
-        },
-        {
           "name": "DELETE applications",
           "event": [
             {
@@ -1714,6 +1684,37 @@
                 "api",
                 "applications",
                 "{{applicationId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "DELETE forms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", function () { pm.response.to.have.status(204); });",
+                  "pm.test('Empty response', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                  "if (pm.response.code === 204) pm.collectionVariables.set('formId', '__not_created__');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/forms/{{formId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "forms",
+                "{{formId}}"
               ]
             }
           }

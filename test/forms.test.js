@@ -122,11 +122,10 @@ describe('Application Forms CRUD', () => {
 
   it('protects referenced forms through the shared application-store contract', async () => {
     const form = await create()
-    // The current POST /applications has no formId. Simulate the future store's
-    // reference lookup without adding a competing Student Applications API.
-    const lookup = vi.spyOn(applicationStore, 'hasApplicationsForForm').mockReturnValue(true)
+    const response = await request(app).post('/api/applications').send({ associationId: 1, formId: form.id, firstName: 'Alice', lastName: 'Martin', email: 'protect@example.com', year: 3, major: 'Engineering', motivation: 'I would like to help with student projects.' })
+    expect(response.status).toBe(201)
+    expect(applicationStore.hasApplicationsForForm(form.id)).toBe(true)
     expect((await request(app).delete(`${base}/${form.id}`)).status).toBe(409)
-    expect(lookup).toHaveBeenCalledWith(form.id)
     expect((await request(app).put(`${base}/${form.id}`).send({ ...valid, associationId: 2 })).status).toBe(409)
     expect((await request(app).get(`${base}/${form.id}`)).body).toEqual(form)
     expect((await request(app).put(`${base}/${form.id}`).send({ ...valid, title: 'Updated' })).status).toBe(200)
@@ -138,5 +137,20 @@ describe('Application Forms CRUD', () => {
     expect(applicationStore.hasApplicationsForForm(form.id)).toBe(false)
     expect((await request(app).delete(`${base}/${form.id}`)).status).toBe(204)
     expect((await request(app).get('/api/applications')).body).toHaveLength(1)
+  })
+  it('protects a form referenced by a real application until that application is deleted', async () => {
+    const form = await create()
+    const res = await request(app).post('/api/applications').send({ associationId: 1, formId: form.id, firstName: 'Alice', lastName: 'Martin', email: 'linked@example.com', year: 3, major: 'Engineering', motivation: 'I would like to help with student projects.' })
+    expect(res.status).toBe(201)
+    expect(res.body.formId).toBe(form.id)
+    expect((await request(app).delete(`${base}/${form.id}`)).status).toBe(409)
+    expect((await request(app).put(`${base}/${form.id}`).send({ ...valid, associationId: 2 })).status).toBe(409)
+    expect((await request(app).delete(`/api/applications/${res.body.id}`)).status).toBe(204)
+    expect((await request(app).delete(`${base}/${form.id}`)).status).toBe(204)
+  })
+
+  it('rejects a nonexistent form in an application', async () => {
+    const res = await request(app).post('/api/applications').send({ associationId: 1, formId: 999, firstName: 'Alice', lastName: 'Martin', email: 'missing@example.com', year: 3, major: 'Engineering', motivation: 'I would like to help with student projects.' })
+    expect(res.status).toBe(404)
   })
 })

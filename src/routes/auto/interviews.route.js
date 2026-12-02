@@ -1,4 +1,6 @@
 import express from 'express'
+import Student from '../../models/student.model.js'
+import { findAssociationById } from '../../controllers/association.controller.js'
 
 const router = express.Router()
 
@@ -11,18 +13,21 @@ const rooms = [
 ]
 
 // Interviews
-let interviews = [
-  {
-    id: 1,
-    associationId: 1,
-    roomId: 1,
-    date: '2026-12-10',
-    startTime: '10:00',
-    endTime: '10:30',
-    studentId: null,
-    status: 'available'
-  }
-]
+let interviews = []
+
+export function hasInterviewsForAssociation (id) {
+  return interviews.some(interview => interview.associationId === id)
+}
+
+export function hasInterviewsForStudent (id) {
+  return interviews.some(interview => Number(interview.studentId) === id)
+}
+
+function isValidDate (value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
 
 function isValidTime (time) {
   return typeof time === 'string' &&
@@ -50,7 +55,7 @@ router.get('/rooms', (req, res) => {
 router.get('/rooms/available', (req, res) => {
   const { date, startTime, endTime } = req.query
 
-  if (!date || !isValidTime(startTime) || !isValidTime(endTime) || startTime >= endTime) {
+  if (!isValidDate(date) || !isValidTime(startTime) || !isValidTime(endTime) || startTime >= endTime) {
     return res.status(400).json({
       error: 'Missing or invalid date and time'
     })
@@ -93,20 +98,24 @@ router.get('/:id', (req, res) => {
 })
 
 // POST create a new interview
-router.post('/', (req, res) => {
+router.post('/', async (req, res, next) => {
   const {
     associationId,
     roomId,
     date,
     startTime,
     endTime
-  } = req.body
+  } = req.body ?? {}
 
-  if (!associationId || !roomId || !date || !isValidTime(startTime) || !isValidTime(endTime) || startTime >= endTime) {
+  if (!associationId || !roomId || !isValidDate(date) || !isValidTime(startTime) || !isValidTime(endTime) || startTime >= endTime) {
     return res.status(400).json({
       error: 'Missing or invalid fields'
     })
   }
+
+  try {
+    if (!await findAssociationById(associationId)) return res.status(404).json({ error: 'Association not found' })
+  } catch (err) { return next(err) }
 
   const room = rooms.find(r => r.id === Number(roomId))
 
@@ -141,12 +150,12 @@ router.post('/', (req, res) => {
 })
 
 // POST book an interview
-router.post('/:id/book', (req, res) => {
+router.post('/:id/book', async (req, res, next) => {
   const interview = interviews.find(
     i => i.id === Number(req.params.id)
   )
 
-  const { studentId } = req.body
+  const { studentId } = req.body ?? {}
 
   if (!interview) {
     return res.status(404).json({
@@ -166,14 +175,20 @@ router.post('/:id/book', (req, res) => {
     })
   }
 
-  interview.studentId = studentId
+  try {
+    if (!/^[1-9]\d*$/.test(String(studentId)) || !Number.isSafeInteger(Number(studentId)) || !await Student.exists({ id: Number(studentId) })) {
+      return res.status(404).json({ error: 'Student not found' })
+    }
+  } catch (err) { return next(err) }
+
+  interview.studentId = Number(studentId)
   interview.status = 'booked'
 
   res.status(200).json(interview)
 })
 
 // PUT update an interview
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res, next) => {
   const id = Number(req.params.id)
 
   const index = interviews.findIndex(i => i.id === id)
@@ -193,15 +208,20 @@ router.put('/:id', (req, res) => {
   if (
     !updated.associationId ||
         !rooms.some(r => r.id === Number(updated.roomId)) ||
-        !updated.date ||
-        !updated.startTime ||
-        !updated.endTime ||
+        !isValidDate(updated.date) ||
+        !isValidTime(updated.startTime) ||
+        !isValidTime(updated.endTime) ||
         updated.startTime >= updated.endTime
   ) {
     return res.status(400).json({
       error: 'Invalid interview information'
     })
   }
+
+  try {
+    if (!await findAssociationById(updated.associationId)) return res.status(404).json({ error: 'Association not found' })
+    if (updated.studentId != null && (!/^[1-9]\d*$/.test(String(updated.studentId)) || !Number.isSafeInteger(Number(updated.studentId)) || !await Student.exists({ id: Number(updated.studentId) }))) return res.status(404).json({ error: 'Student not found' })
+  } catch (err) { return next(err) }
 
   if (updated.status !== 'cancelled' &&
         hasConflict(

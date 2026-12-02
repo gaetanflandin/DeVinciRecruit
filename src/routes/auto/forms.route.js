@@ -1,8 +1,17 @@
 import { Router } from 'express'
 import { hasApplicationsForForm } from './applications.route.js'
+import { findAssociationById } from '../../controllers/association.controller.js'
 
 const router = Router()
 const forms = []
+
+export function findFormById (id) {
+  return forms.find(form => form.id === Number(id))
+}
+
+export function hasFormsForAssociation (id) {
+  return forms.some(form => form.associationId === id)
+}
 let nextId = 1
 const fieldTypes = ['text', 'textarea', 'email', 'number', 'date', 'select', 'checkbox']
 const positiveId = value => Number.isSafeInteger(value) && value > 0
@@ -70,15 +79,24 @@ router.param('id', (req, res, next, value) => {
 router.get('/api/forms', (_req, res) => res.status(200).json(forms))
 router.get('/api/forms/:id', (_req, res) => res.status(200).json(res.locals.form))
 
-router.post('/api/forms', (req, res) => {
-  const profile = formFrom(req.body)
+router.post('/api/forms', async (req, res, next) => {
+  let profile
+  try {
+    profile = formFrom(req.body)
+    if (!await findAssociationById(profile.associationId)) return next(fail(404, 'Association not found'))
+  } catch (err) { return next(err) }
   const form = { id: nextId++, ...profile }
   forms.push(form)
   res.location(`/api/forms/${form.id}`).status(201).json(form)
 })
 
-router.put('/api/forms/:id', (req, res) => {
-  const profile = formFrom(req.body)
+router.put('/api/forms/:id', async (req, res, next) => {
+  let profile
+  try {
+    profile = formFrom(req.body)
+    if (profile.associationId !== res.locals.form.associationId && hasApplicationsForForm(res.locals.form.id)) return next(fail(409, 'Cannot reassign a form referenced by student applications'))
+    if (!await findAssociationById(profile.associationId)) return next(fail(404, 'Association not found'))
+  } catch (err) { return next(err) }
   const form = res.locals.form
   if (profile.associationId !== form.associationId && hasApplicationsForForm(form.id)) {
     throw fail(409, 'Cannot reassign a form referenced by student applications')

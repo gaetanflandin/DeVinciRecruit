@@ -162,15 +162,12 @@ using the existing error handler. Data resets on restart.
 
 No additional student submission endpoints were introduced. Recruitment
 Decisions use the existing `/api/applications` endpoints.
-`hasApplicationsForForm(formId)` reads the existing application array and blocks
-form deletion or association reassignment with 409 when a reference exists.
-The current student application creation route does not store formId, so existing
-applications are unlinked. The teammate implementing Student Applications must
-record formId and preserve/update this shared lookup if moving to another store.
-The reference-protection test simulates that lookup contract; it does not claim
-that the current submission API already supports linked applications.
-Association and template IDs are validated structurally; this lab does not add
-cross-entity existence checks or authentication to form routes. Field changes to
+Applications may optionally include a positive numeric `formId`. When present,
+the form must exist and belong to the selected association. Referenced forms
+cannot be deleted or reassigned until their applications are removed (409).
+Applications without a form remain supported.
+Association IDs are checked against MongoDB. Template IDs are validated
+structurally; this lab does not add template existence checks or authentication. Field changes to
 forms with applications remain possible; answer/schema versioning is future work.
 
 ## Postman collection
@@ -220,3 +217,16 @@ npm test
 npm test -- --coverage
 docker compose --env-file test/docker-test.env -f compose.test.yaml down
 ```
+
+## Lab 6 reference and decision rules
+
+Students require a valid email and a study year from 1 to 5. Interview dates
+use valid YYYY-MM-DD values and times use HH:mm, with start before end. Forms
+and interviews require an existing association, and booking requires an existing
+student. Associations and students referenced by the in-memory data cannot be
+deleted (409); remove dependent records first. The demo interview fixture is no
+longer preloaded because its association was not guaranteed to exist.
+
+PUT cannot change a final application decision or move away from one; use the
+demo-authorized decision PATCH. These checks are process-local and are not
+transactional across concurrent requests or server instances.

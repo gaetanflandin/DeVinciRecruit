@@ -141,6 +141,7 @@ describe('Applications API - POST', () => {
   })
 
   it('POST should allow the same email for another association', async () => {
+    await request(app).post(BASE).send(validApplication)
     const res = await request(app)
       .post(BASE)
       .send({ ...validApplication, associationId: 2 })
@@ -154,14 +155,14 @@ describe('Applications API - PUT', () => {
     const res = await request(app)
       .put(`${BASE}/${created.body.id}`)
       .send({
-        status: 'accepted',
+        status: 'interview',
         firstName: 'Alicia',
         email: `new${Date.now()}@example.com`,
         year: '5',
         motivation: 'Nouvelle motivation suffisamment longue pour passer.'
       })
     expect(res.status).toBe(200)
-    expect(res.body.status).toBe('accepted')
+    expect(res.body.status).toBe('interview')
     expect(res.body.firstName).toBe('Alicia')
     expect(res.body.year).toBe(5)
     expect(res.body).toHaveProperty('updatedAt')
