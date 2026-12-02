@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "De Vinci Recruit API Tests",
-    "description": "Collection Postman (TD 5 et 6). Lancer `npm run dev` puis exécuter toute la collection dans l'ordre.",
+    "description": "Execute the entire collection in order against an isolated test server. Creates resources and deletes only IDs created during the run.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -11,6 +11,18 @@
         {
           "name": "GET all associations",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "['associationId', 'studentId', 'applicationId', 'formId', 'interviewId'].forEach(function (key) { pm.collectionVariables.set(key, '__not_created__'); });",
+                  "pm.collectionVariables.set('runId', Date.now().toString(36) + Math.random().toString(36).slice(2, 10));",
+                  "const day = Math.floor(Math.random() * 3650);",
+                  "pm.collectionVariables.set('interviewDate', new Date(Date.UTC(2040, 0, 1 + day)).toISOString().slice(0, 10));"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -64,7 +76,8 @@
                   "pm.test(\"Response has an id\", function () {",
                   "  pm.expect(pm.response.json()).to.have.property(\"id\");",
                   "});",
-                  "pm.collectionVariables.set(\"associationId\", pm.response.json().id);"
+                  "if (pm.response.code === 201 && Number.isSafeInteger(pm.response.json().id) && pm.response.json().id > 0) pm.collectionVariables.set('associationId', pm.response.json().id);",
+                  "pm.test('Created id is a positive integer', function () { pm.expect(pm.response.json().id).to.be.a('number').and.above(0); });"
                 ]
               }
             }
@@ -108,7 +121,8 @@
                 "exec": [
                   "pm.test(\"Status code is 200\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test('Returns the requested resource', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('associationId'))); });"
                 ]
               }
             }
@@ -148,14 +162,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/associations/9999",
+              "raw": "{{baseUrl}}/api/associations/not-an-id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "associations",
-                "9999"
+                "not-an-id"
               ]
             }
           }
@@ -214,7 +228,8 @@
                 "exec": [
                   "pm.test(\"Status code is 200\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test('Updated name', function () { pm.expect(pm.response.json().name).to.eql('Club Photo ESILV'); });"
                 ]
               }
             }
@@ -301,7 +316,8 @@
                   "pm.test(\"Response has an id\", function () {",
                   "  pm.expect(pm.response.json()).to.have.property(\"id\");",
                   "});",
-                  "pm.collectionVariables.set(\"studentId\", pm.response.json().id);"
+                  "if (pm.response.code === 201 && Number.isSafeInteger(pm.response.json().id) && pm.response.json().id > 0) pm.collectionVariables.set('studentId', pm.response.json().id);",
+                  "pm.test('Created id is a positive integer', function () { pm.expect(pm.response.json().id).to.be.a('number').and.above(0); });"
                 ]
               }
             }
@@ -326,7 +342,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Lina Dupont\",\n  \"email\": \"lina.dupont@edu.devinci.fr\",\n  \"school\": \"ESILV\",\n  \"year\": \"4\"\n}",
+              "raw": "{\n  \"name\": \"Lina Dupont\",\n  \"email\": \"lina.{{runId}}@example.com\",\n  \"school\": \"ESILV\",\n  \"year\": \"4\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -345,7 +361,8 @@
                 "exec": [
                   "pm.test(\"Status code is 200\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test('Returns the requested resource', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('studentId'))); });"
                 ]
               }
             }
@@ -385,14 +402,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/students/9999",
+              "raw": "{{baseUrl}}/api/students/not-an-id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "students",
-                "9999"
+                "not-an-id"
               ]
             }
           }
@@ -451,7 +468,8 @@
                 "exec": [
                   "pm.test(\"Status code is 200\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test('Updated year', function () { pm.expect(pm.response.json().year).to.eql('5'); });"
                 ]
               }
             }
@@ -538,7 +556,9 @@
                   "pm.test(\"Response has an id\", function () {",
                   "  pm.expect(pm.response.json()).to.have.property(\"id\");",
                   "});",
-                  "pm.collectionVariables.set(\"applicationId\", pm.response.json().id);"
+                  "if (pm.response.code === 201 && Number.isSafeInteger(pm.response.json().id) && pm.response.json().id > 0) pm.collectionVariables.set('applicationId', pm.response.json().id);",
+                  "pm.test('Created id is a positive integer', function () { pm.expect(pm.response.json().id).to.be.a('number').and.above(0); });",
+                  "pm.test('Association matches created association', function () { pm.expect(pm.response.json().associationId).to.eql(Number(pm.collectionVariables.get('associationId'))); });"
                 ]
               }
             }
@@ -563,7 +583,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"associationId\": 1,\n  \"firstName\": \"Lina\",\n  \"lastName\": \"Dupont\",\n  \"email\": \"lina.dupont@edu.devinci.fr\",\n  \"year\": 4,\n  \"major\": \"Data & IA\",\n  \"motivation\": \"Je veux rejoindre l'association pour apprendre et m'investir.\"\n}",
+              "raw": "{\n  \"associationId\": {{associationId}},\n  \"firstName\": \"Lina\",\n  \"lastName\": \"Dupont\",\n  \"email\": \"lina.{{runId}}@example.com\",\n  \"year\": 4,\n  \"major\": \"Data & IA\",\n  \"motivation\": \"Je veux rejoindre l'association pour apprendre et m'investir.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -582,7 +602,8 @@
                 "exec": [
                   "pm.test(\"Status code is 200\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test('Returns the requested resource', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('applicationId'))); });"
                 ]
               }
             }
@@ -622,14 +643,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/applications/9999",
+              "raw": "{{baseUrl}}/api/applications/not-an-id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "applications",
-                "9999"
+                "not-an-id"
               ]
             }
           }
@@ -688,7 +709,8 @@
                 "exec": [
                   "pm.test(\"Status code is 200\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test('Updated status', function () { pm.expect(pm.response.json().status).to.eql('interview'); });"
                 ]
               }
             }
@@ -715,6 +737,552 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"interview\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Forms",
+      "item": [
+        {
+          "name": "GET all forms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test('Response is an array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/forms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "forms"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST forms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test('Form has a positive id and correct association', function () { const b = pm.response.json(); pm.expect(b.id).to.be.a('number').and.above(0); pm.expect(b.associationId).to.eql(Number(pm.collectionVariables.get('associationId'))); });",
+                  "if (pm.response.code === 201 && Number.isSafeInteger(pm.response.json().id) && pm.response.json().id > 0) pm.collectionVariables.set('formId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/forms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "forms"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"associationId\": {{associationId}},\n  \"title\": \"Recruitment\",\n  \"fields\": [{\"name\": \"motivation\", \"type\": \"textarea\", \"required\": true}],\n  \"openDate\": \"2040-01-01\",\n  \"closeDate\": \"2040-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET forms by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns created form', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('formId'))); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/forms/{{formId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "forms",
+                "{{formId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET forms unknown id (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/forms/not-an-id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "forms",
+                "not-an-id"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST forms missing fields (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/forms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "forms"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT forms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test('Form title updated', function () { pm.expect(pm.response.json().title).to.eql('Updated recruitment'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/forms/{{formId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "forms",
+                "{{formId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"associationId\": {{associationId}},\n  \"title\": \"Updated recruitment\",\n  \"fields\": [{\"name\": \"motivation\", \"type\": \"textarea\", \"required\": true}],\n  \"openDate\": \"2040-01-01\",\n  \"closeDate\": \"2040-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recruitment Decisions (DEMO authentication only)",
+      "item": [
+        {
+          "name": "Accept application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test('Decision saved', function () { const b = pm.response.json(); pm.expect(b.id).to.eql(Number(pm.collectionVariables.get('applicationId'))); pm.expect(b.status).to.eql('accepted'); pm.expect(b.decidedAt).to.be.a('string'); pm.expect(b.decidedBy).to.eql(pm.collectionVariables.get('demoPresidentId')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Demo-Role",
+                "value": "president"
+              },
+              {
+                "key": "X-Demo-User-Id",
+                "value": "{{demoPresidentId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/{{applicationId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "{{applicationId}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"accepted\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test('Decision saved', function () { const b = pm.response.json(); pm.expect(b.id).to.eql(Number(pm.collectionVariables.get('applicationId'))); pm.expect(b.status).to.eql('rejected'); pm.expect(b.decidedAt).to.be.a('string'); pm.expect(b.decidedBy).to.eql(pm.collectionVariables.get('demoPresidentId')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Demo-Role",
+                "value": "president"
+              },
+              {
+                "key": "X-Demo-User-Id",
+                "value": "{{demoPresidentId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/{{applicationId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "{{applicationId}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"rejected\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reset to pending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test('Decision saved', function () { const b = pm.response.json(); pm.expect(b.id).to.eql(Number(pm.collectionVariables.get('applicationId'))); pm.expect(b.status).to.eql('pending'); pm.expect(b.decidedAt).to.equal(null); pm.expect(b.decidedBy).to.equal(null); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Demo-Role",
+                "value": "president"
+              },
+              {
+                "key": "X-Demo-User-Id",
+                "value": "{{demoPresidentId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/{{applicationId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "{{applicationId}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"pending\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Invalid decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test('Error response', function () { pm.expect(pm.response.json().error).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Demo-Role",
+                "value": "president"
+              },
+              {
+                "key": "X-Demo-User-Id",
+                "value": "{{demoPresidentId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/{{applicationId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "{{applicationId}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"invalid\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test('Error response', function () { pm.expect(pm.response.json().error).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Demo-Role",
+                "value": "president"
+              },
+              {
+                "key": "X-Demo-User-Id",
+                "value": "{{demoPresidentId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/9007199254740991/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "9007199254740991",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"accepted\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unauthorized role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test('Error response', function () { pm.expect(pm.response.json().error).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Demo-Role",
+                "value": "student"
+              },
+              {
+                "key": "X-Demo-User-Id",
+                "value": "student-1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/applications/{{applicationId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "{{applicationId}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"accepted\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -775,7 +1343,9 @@
                   "pm.test(\"Response has an id\", function () {",
                   "  pm.expect(pm.response.json()).to.have.property(\"id\");",
                   "});",
-                  "pm.collectionVariables.set(\"interviewId\", pm.response.json().id);"
+                  "if (pm.response.code === 201 && Number.isSafeInteger(pm.response.json().id) && pm.response.json().id > 0) pm.collectionVariables.set('interviewId', pm.response.json().id);",
+                  "pm.test('Created id is a positive integer', function () { pm.expect(pm.response.json().id).to.be.a('number').and.above(0); });",
+                  "pm.test('Association matches created association', function () { pm.expect(pm.response.json().associationId).to.eql(Number(pm.collectionVariables.get('associationId'))); });"
                 ]
               }
             }
@@ -800,7 +1370,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"associationId\": 1,\n  \"roomId\": 2,\n  \"date\": \"2026-12-15\",\n  \"startTime\": \"14:00\",\n  \"endTime\": \"14:30\"\n}",
+              "raw": "{\n  \"associationId\": {{associationId}},\n  \"roomId\": 2,\n  \"date\": \"{{interviewDate}}\",\n  \"startTime\": \"14:00\",\n  \"endTime\": \"14:30\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -819,7 +1389,8 @@
                 "exec": [
                   "pm.test(\"Status code is 200\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test('Returns the requested resource', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('interviewId'))); });"
                 ]
               }
             }
@@ -893,14 +1464,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/interviews/9999",
+              "raw": "{{baseUrl}}/api/interviews/not-an-id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "interviews",
-                "9999"
+                "not-an-id"
               ]
             }
           }
@@ -959,7 +1530,8 @@
                 "exec": [
                   "pm.test(\"Status code is 200\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "});"
+                  "});",
+                  "pm.test('Updated startTime', function () { pm.expect(pm.response.json().startTime).to.eql('15:00'); });"
                 ]
               }
             }
@@ -1007,7 +1579,8 @@
                   "});",
                   "pm.test(\"Slot is booked\", function () {",
                   "  pm.expect(pm.response.json().status).to.eql(\"booked\");",
-                  "});"
+                  "});",
+                  "pm.test('Booked for created student', function () { pm.expect(pm.response.json().studentId).to.eql(Number(pm.collectionVariables.get('studentId'))); });"
                 ]
               }
             }
@@ -1034,7 +1607,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentId\": 1\n}",
+              "raw": "{\n  \"studentId\": {{studentId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1058,7 +1631,9 @@
                 "exec": [
                   "pm.test(\"Status code is 204\", function () {",
                   "  pm.response.to.have.status(204);",
-                  "});"
+                  "});",
+                  "pm.test('Empty response', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                  "if (pm.response.code === 204) pm.collectionVariables.set('interviewId', '__not_created__');"
                 ]
               }
             }
@@ -1080,6 +1655,37 @@
           }
         },
         {
+          "name": "DELETE forms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", function () { pm.response.to.have.status(204); });",
+                  "pm.test('Empty response', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                  "if (pm.response.code === 204) pm.collectionVariables.set('formId', '__not_created__');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/forms/{{formId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "forms",
+                "{{formId}}"
+              ]
+            }
+          }
+        },
+        {
           "name": "DELETE applications",
           "event": [
             {
@@ -1089,7 +1695,9 @@
                 "exec": [
                   "pm.test(\"Status code is 204\", function () {",
                   "  pm.response.to.have.status(204);",
-                  "});"
+                  "});",
+                  "pm.test('Empty response', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                  "if (pm.response.code === 204) pm.collectionVariables.set('applicationId', '__not_created__');"
                 ]
               }
             }
@@ -1120,7 +1728,9 @@
                 "exec": [
                   "pm.test(\"Status code is 204\", function () {",
                   "  pm.response.to.have.status(204);",
-                  "});"
+                  "});",
+                  "pm.test('Empty response', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                  "if (pm.response.code === 204) pm.collectionVariables.set('studentId', '__not_created__');"
                 ]
               }
             }
@@ -1151,7 +1761,9 @@
                 "exec": [
                   "pm.test(\"Status code is 204\", function () {",
                   "  pm.response.to.have.status(204);",
-                  "});"
+                  "});",
+                  "pm.test('Empty response', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                  "if (pm.response.code === 204) pm.collectionVariables.set('associationId', '__not_created__');"
                 ]
               }
             }
@@ -1195,6 +1807,35 @@
     {
       "key": "interviewId",
       "value": ""
+    },
+    {
+      "key": "formId",
+      "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "interviewDate",
+      "value": ""
+    },
+    {
+      "key": "demoPresidentId",
+      "value": "president-1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "['associationId', 'studentId', 'applicationId', 'formId', 'interviewId', 'runId', 'interviewDate', 'demoPresidentId'].forEach(function (key) {",
+          "  pm.variables.set(key, pm.collectionVariables.get(key));",
+          "});"
+        ]
+      }
     }
   ]
 }

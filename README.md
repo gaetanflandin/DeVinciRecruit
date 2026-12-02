@@ -101,8 +101,8 @@ Enjoy the lab!
 ## Lab 6: Recruitment decisions
 
 `PATCH /api/applications/:id/decision` updates the same in-memory applications
-created by `POST /applications` and read through `GET /applications` or
-`GET /applications/:id`. Existing routes and creation fields are unchanged.
+created by `POST /api/applications` and read through `GET /api/applications` or
+`GET /api/applications/:id`.
 Send JSON such as `{ "decision": "accepted" }`. Supported values are `accepted`,
 `rejected` and `pending`. The existing application model starts at `pending`,
 which also matches the BRD; the SDD's final values are `accepted` and `rejected`.
@@ -117,9 +117,8 @@ Errors use the existing centralized error handler.
 in this project yet. This route requires `X-Demo-Role: president` and a nonempty
 `X-Demo-User-Id` (for example `president-1`). Missing identity or another role
 returns 403 before application lookup. These headers are client-controlled and
-can be forged. Applications currently have no association ownership field, so
-this demonstration checks role only and cannot restrict presidents to their own
-association. Replace it with verified identity and association membership checks
+can be forged. Applications store an association ID, but this demonstration checks the role
+header only and cannot restrict presidents to their own association. Replace it with verified identity and association membership checks
 before production use. Existing application GET routes remain unauthenticated.
 
 The decision route accepts only the decision value and never stores request
@@ -128,15 +127,10 @@ fields. There is currently no internal-notes storage feature; this change does
 not add one. Full decision history, persistence and email notifications described
 in the SDD remain future integrations.
 
-To verify in Postman Desktop, run `npm start`, import
-`postman/DeVinciRecruit.postman_collection.json`, and run the **Recruitment
-Decisions (DEMO authentication only)** folder in order. `baseUrl` defaults to
-`http://localhost:3000`. The first request creates a candidate with a unique email
-and saves `applicationId`; subsequent requests exercise accepted, rejected,
-pending, invalid (400), student forbidden (403), and missing application (404)
-cases. The final GET checks the shared application's status. Requests include
-status and response assertions. `demoPresidentId` supplies the recorded identity.
-All data resets when the server restarts.
+The Postman collection includes accepted, rejected and pending decisions, as
+well as invalid input, an unknown application and an unauthorized demo role.
+Run the whole collection in order as described below, so its application exists
+before the decision requests. The demo headers do not provide real security.
 
 
 ## Lab 6: Application Forms CRUD
@@ -167,7 +161,7 @@ Validation failures return 400; unknown or malformed resource IDs return 404,
 using the existing error handler. Data resets on restart.
 
 No additional student submission endpoints were introduced. Recruitment
-Decisions and the existing `/applications` endpoints retain their behavior.
+Decisions use the existing `/api/applications` endpoints.
 `hasApplicationsForForm(formId)` reads the existing application array and blocks
 form deletion or association reassignment with 409 when a reference exists.
 The current student application creation route does not store formId, so existing
@@ -179,11 +173,37 @@ Association and template IDs are validated structurally; this lab does not add
 cross-entity existence checks or authentication to form routes. Field changes to
 forms with applications remain possible; answer/schema versioning is future work.
 
-In Postman Desktop, start the API with `npm start`, import the existing collection,
-and run **Application Forms CRUD** in order: create, list, retrieve, update,
-delete. POST saves a dedicated `formId`; Recruitment Decisions continues to use
-`applicationId`. The folder includes JSON bodies and assertions, including a
-404 check after deletion. Existing association and decision folders are preserved.
+## Postman collection
+
+Import `postman/DeVinciRecruit.postman_collection.json` and run the entire
+collection in order against an isolated test server. It covers CRUD for
+associations, students, applications, forms and interviews, plus recruitment
+decisions and error cases. It creates its own resources, captures their IDs and
+cleans them up at the end. Use a fresh run of the whole collection, not an
+individual cleanup request; interrupted runs may leave test data behind.
+
+The first request resets the IDs and generates a unique email suffix and
+interview date. The rooms are predefined by the API. A colliding room booking
+can still cause a 409 and should be investigated, not ignored. The collection
+uses `baseUrl` (default `http://localhost:3000`) and the demo president ID
+stored as a collection variable. Run it only on a server and database reserved
+for testing: MongoDB-backed students and associations persist until deleted.
+The tests use Postman assertions. Running only the decisions or forms folder
+requires creating their prerequisite resources first.
+
+For a dedicated local Postman server, start the MongoDB test container using
+the command below, then in a separate PowerShell terminal run:
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27027'
+$env:POSTMAN_TEST_DB = 'devincirecruit_test_postman_' + [guid]::NewGuid().ToString('N')
+node --input-type=module -e "import app from './src/app.js'; import { connectToDb } from './src/db/mongo.js'; await connectToDb(process.env.POSTMAN_TEST_DB); app.listen(3000, '127.0.0.1', () => console.log('Isolated Postman server listening on 127.0.0.1:3000'));"
+```
+
+Keep this terminal open while running the collection, then stop the server with
+Ctrl+C. Stopping the temporary MongoDB container removes its temporary storage.
+Avoid running another service on port 3000 when following these instructions.
 
 ## Isolated MongoDB tests
 
