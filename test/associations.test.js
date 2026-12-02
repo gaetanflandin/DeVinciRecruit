@@ -1,7 +1,12 @@
 import request from 'supertest'
-import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
+import app from '../src/app.js'
+import Association from '../src/models/association.model.js'
+import Counter from '../src/models/counter.model.js'
+import { openTestDb, closeTestDb } from './testDb.js'
 
-let app
+// Each suite uses a uniquely named local test database.
+
 const base = '/api/associations'
 const validProfile = {
   name: 'Test Association',
@@ -9,16 +14,42 @@ const validProfile = {
   category: 'Technology',
   logoUrl: 'https://example.com/test.png'
 }
+const sampleAssociations = [
+  {
+    name: 'Vinci Racing Team',
+    description: 'A student team bringing together motorsport and engineering enthusiasts.',
+    category: 'Engineering',
+    logoUrl: 'https://example.com/logos/vinci-racing-team.png'
+  },
+  {
+    name: 'De Vinci Coding Club (sample)',
+    description: 'A sample association for students interested in programming and software projects.',
+    category: 'Technology',
+    logoUrl: 'https://example.com/logos/coding-club.png'
+  }
+]
 
+beforeAll(async () => {
+  await openTestDb('associations')
+})
+
+// Fresh fixture for every test: the two sample associations get ids 1 and 2.
 beforeEach(async () => {
-  // Reload the app and its in-memory routers for an isolated fixture per test.
-  vi.resetModules()
-  app = (await import('../src/app.js')).default
+  await Association.deleteMany({})
+  await Counter.deleteMany({})
+  for (const association of sampleAssociations) {
+    await Association.create(association) // one by one, so the ids stay in order
+  }
+})
+
+afterAll(async () => {
+  await Association.deleteMany({})
+  await closeTestDb()
 })
 
 describe('Associations CRUD API', () => {
   it('returns HTTP 200 and a JSON array', async () => {
-    const res = await request(app).get('/api/associations')
+    const res = await request(app).get(base)
 
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toMatch(/application\/json/)
@@ -27,16 +58,17 @@ describe('Associations CRUD API', () => {
   })
 
   it('returns association profiles with all required fields', async () => {
-    const res = await request(app).get('/api/associations')
+    const res = await request(app).get(base)
 
     for (const association of res.body) {
-      expect(association).toEqual({
+      expect(association).toMatchObject({
         id: expect.any(Number),
         name: expect.any(String),
         description: expect.any(String),
         category: expect.any(String),
         logoUrl: expect.any(String)
       })
+      expect(association).not.toHaveProperty('_id')
       for (const field of ['name', 'description', 'category', 'logoUrl']) {
         expect(association[field].length).toBeGreaterThan(0)
       }
@@ -66,7 +98,8 @@ describe('Association mutations and lookup', () => {
   it('creates and persists a profile with a server-generated ID', async () => {
     const res = await request(app).post(base).send({ ...validProfile, id: 1, extra: 'ignored' })
     expect(res.status).toBe(201)
-    expect(res.body).toEqual({ id: 3, ...validProfile })
+    expect(res.body).toMatchObject({ id: 3, ...validProfile })
+    expect(res.body).not.toHaveProperty('extra')
     expect(res.headers.location).toBe(`${base}/3`)
     expect((await request(app).get(`${base}/3`)).body).toEqual(res.body)
   })
@@ -96,7 +129,8 @@ describe('Association mutations and lookup', () => {
     const res = await request(app).put(`${base}/1`)
       .send({ ...validProfile, name: ' Updated Club ', id: 99, extra: true })
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ ...validProfile, id: 1, name: 'Updated Club' })
+    expect(res.body).toMatchObject({ ...validProfile, id: 1, name: 'Updated Club' })
+    expect(res.body).not.toHaveProperty('extra')
     expect((await request(app).get(`${base}/1`)).body).toEqual(res.body)
   })
 

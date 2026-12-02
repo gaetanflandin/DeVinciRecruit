@@ -1,8 +1,42 @@
 import request from 'supertest'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import app from '../src/app.js'
+import Association from '../src/models/association.model.js'
+import Counter from '../src/models/counter.model.js'
+import { openTestDb, closeTestDb } from './testDb.js'
+
+// Associations now live in MongoDB: this file uses its own test database,
+// with the two sample associations (ids 1 and 2) that the tests rely on.
+
+beforeAll(async () => {
+  await openTestDb('applications')
+  await Association.deleteMany({})
+  await Counter.deleteMany({})
+  await Association.create({
+    name: 'Vinci Racing Team',
+    description: 'A student team bringing together motorsport and engineering enthusiasts.',
+    category: 'Engineering',
+    logoUrl: 'https://example.com/logos/vinci-racing-team.png'
+  })
+  await Association.create({
+    name: 'De Vinci Coding Club (sample)',
+    description: 'A sample association for students interested in programming and software projects.',
+    category: 'Technology',
+    logoUrl: 'https://example.com/logos/coding-club.png'
+  })
+})
+
+afterAll(async () => {
+  await Association.deleteMany({})
+  await closeTestDb()
+})
 
 const BASE = '/api/applications'
+
+beforeEach(async () => {
+  const response = await request(app).get(BASE)
+  for (const application of response.body) await request(app).delete(`${BASE}/${application.id}`)
+})
 
 const validApplication = {
   associationId: 1,
@@ -99,6 +133,7 @@ describe('Applications API - POST', () => {
   })
 
   it('POST should return 409 for a duplicate email in the same association', async () => {
+    await request(app).post(BASE).send(validApplication)
     const res = await request(app)
       .post(BASE)
       .send({ ...validApplication, email: 'ALICE.MARTIN@example.com' })
@@ -106,6 +141,7 @@ describe('Applications API - POST', () => {
   })
 
   it('POST should allow the same email for another association', async () => {
+    await request(app).post(BASE).send(validApplication)
     const res = await request(app)
       .post(BASE)
       .send({ ...validApplication, associationId: 2 })
@@ -119,14 +155,14 @@ describe('Applications API - PUT', () => {
     const res = await request(app)
       .put(`${BASE}/${created.body.id}`)
       .send({
-        status: 'accepted',
+        status: 'interview',
         firstName: 'Alicia',
         email: `new${Date.now()}@example.com`,
         year: '5',
         motivation: 'Nouvelle motivation suffisamment longue pour passer.'
       })
     expect(res.status).toBe(200)
-    expect(res.body.status).toBe('accepted')
+    expect(res.body.status).toBe('interview')
     expect(res.body.firstName).toBe('Alicia')
     expect(res.body.year).toBe(5)
     expect(res.body).toHaveProperty('updatedAt')

@@ -1,12 +1,25 @@
+import Application from '../src/models/application.model.js'
+import Form from '../src/models/form.model.js'
+import Interview from '../src/models/interview.model.js'
+import Counter from '../src/models/counter.model.js'
+import Association from '../src/models/association.model.js'
+import { openTestDb, closeTestDb } from './testDb.js'
 import request from 'supertest'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let app
 let application
 const president = { 'X-Demo-Role': 'president', 'X-Demo-User-Id': 'president-1' }
 const endpoint = id => `/api/applications/${id}/decision`
 
+beforeAll(async () => {
+  await openTestDb('decisions')
+  await Association.create({ name: 'Test association', description: 'Test fixture', category: 'Test', logoUrl: 'https://example.com/logo.png' })
+})
+afterAll(closeTestDb)
+
 beforeEach(async () => {
+  await Promise.all([Application.deleteMany({}), Form.deleteMany({}), Interview.deleteMany({}), Counter.deleteMany({ _id: { $in: ['applications', 'forms', 'interviews'] } })])
   vi.resetModules()
   app = (await import('../src/app.js')).default
   const res = await request(app).post('/api/applications').send({
@@ -94,4 +107,12 @@ describe('Recruitment decisions', () => {
       expect((await request(app).get(`/api/applications/${application.id}`)).body).toEqual(application)
     }
   )
+  it('rejects final status changes through PUT and preserves decision metadata', async () => {
+    expect((await request(app).put(`/api/applications/${application.id}`).send({ status: 'accepted' })).status).toBe(403)
+    await request(app).patch(endpoint(application.id)).set(president).send({ decision: 'accepted' })
+    const res = await request(app).put(`/api/applications/${application.id}`).send({ status: 'pending' })
+    expect(res.status).toBe(403)
+    const stored = await request(app).get(`/api/applications/${application.id}`)
+    expect(stored.body).toMatchObject({ status: 'accepted', decidedBy: 'president-1', decidedAt: expect.any(String) })
+  })
 })
