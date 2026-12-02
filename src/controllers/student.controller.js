@@ -1,5 +1,5 @@
 import Student from '../models/student.model.js'
-import { hasInterviewsForStudent } from '../routes/auto/interviews.route.js'
+import { hasInterviewsForStudent } from './interview.controller.js'
 import { STUDENT_FIELDS, isValidStudent, isValidStudentUpdate } from '../utils/studentValidation.js'
 
 const NOT_FOUND = { error: 'Student not found' }
@@ -77,7 +77,7 @@ export async function deleteStudent (req, res, next) {
   try {
     const id = parseId(req.params.id)
     if (id === null) return res.status(404).json(NOT_FOUND)
-    if (await Student.exists({ id }) && hasInterviewsForStudent(id)) return res.status(409).json({ error: 'Student is referenced' })
+    if (await Student.exists({ id }) && await hasInterviewsForStudent(id)) return res.status(409).json({ error: 'Student is referenced' })
     const deleted = await Student.findOneAndDelete({ id })
     if (!deleted) return res.status(404).json(NOT_FOUND)
     res.status(204).end()

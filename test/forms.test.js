@@ -1,3 +1,7 @@
+import Application from '../src/models/application.model.js'
+import Form from '../src/models/form.model.js'
+import Interview from '../src/models/interview.model.js'
+import Counter from '../src/models/counter.model.js'
 import Association from '../src/models/association.model.js'
 import { openTestDb, closeTestDb } from './testDb.js'
 import request from 'supertest'
@@ -21,9 +25,10 @@ beforeAll(async () => {
 afterAll(closeTestDb)
 
 beforeEach(async () => {
+  await Promise.all([Application.deleteMany({}), Form.deleteMany({}), Interview.deleteMany({}), Counter.deleteMany({ _id: { $in: ['applications', 'forms', 'interviews'] } })])
   vi.resetModules()
   app = (await import('../src/app.js')).default
-  applicationStore = await import('../src/routes/auto/applications.route.js')
+  applicationStore = await import('../src/controllers/application.controller.js')
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -124,7 +129,7 @@ describe('Application Forms CRUD', () => {
     const form = await create()
     const response = await request(app).post('/api/applications').send({ associationId: 1, formId: form.id, firstName: 'Alice', lastName: 'Martin', email: 'protect@example.com', year: 3, major: 'Engineering', motivation: 'I would like to help with student projects.' })
     expect(response.status).toBe(201)
-    expect(applicationStore.hasApplicationsForForm(form.id)).toBe(true)
+    expect(await applicationStore.hasApplicationsForForm(form.id)).toBeTruthy()
     expect((await request(app).delete(`${base}/${form.id}`)).status).toBe(409)
     expect((await request(app).put(`${base}/${form.id}`).send({ ...valid, associationId: 2 })).status).toBe(409)
     expect((await request(app).get(`${base}/${form.id}`)).body).toEqual(form)
@@ -134,7 +139,7 @@ describe('Application Forms CRUD', () => {
   it('checks the existing application store without treating unlinked applications as references', async () => {
     await request(app).post('/api/applications').send({ associationId: 1, firstName: 'Alice', lastName: 'Martin', email: 'forms@example.com', year: 3, major: 'Engineering', motivation: 'I would like to help with student projects.' })
     const form = await create()
-    expect(applicationStore.hasApplicationsForForm(form.id)).toBe(false)
+    expect(await applicationStore.hasApplicationsForForm(form.id)).toBeNull()
     expect((await request(app).delete(`${base}/${form.id}`)).status).toBe(204)
     expect((await request(app).get('/api/applications')).body).toHaveLength(1)
   })

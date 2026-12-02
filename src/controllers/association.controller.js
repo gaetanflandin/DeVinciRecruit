@@ -1,7 +1,7 @@
 import Association from '../models/association.model.js'
-import { hasApplicationsForAssociation } from '../routes/auto/applications.route.js'
-import { hasFormsForAssociation } from '../routes/auto/forms.route.js'
-import { hasInterviewsForAssociation } from '../routes/auto/interviews.route.js'
+import { hasApplicationsForAssociation } from './application.controller.js'
+import { hasFormsForAssociation } from './form.controller.js'
+import { hasInterviewsForAssociation } from './interview.controller.js'
 import { ASSOCIATION_FIELDS, isValidAssociation } from '../utils/associationValidation.js'
 
 // Fields hidden from API responses (clients only see the numeric `id`).
@@ -85,7 +85,7 @@ export async function updateAssociation (req, res, next) {
 export async function deleteAssociation (req, res, next) {
   try {
     const id = parseAssociationId(req.params.id)
-    if (id !== null && await Association.exists({ id }) && (hasApplicationsForAssociation(id) || hasFormsForAssociation(id) || hasInterviewsForAssociation(id))) return next(httpError(409, 'Association is referenced'))
+    if (id !== null && await Association.exists({ id }) && (await hasApplicationsForAssociation(id) || await hasFormsForAssociation(id) || await hasInterviewsForAssociation(id))) return next(httpError(409, 'Association is referenced'))
     const deleted = id === null ? null : await Association.findOneAndDelete({ id })
     if (!deleted) return next(notFound())
     res.status(204).end()

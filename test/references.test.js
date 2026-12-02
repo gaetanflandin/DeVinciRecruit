@@ -1,3 +1,7 @@
+import Application from '../src/models/application.model.js'
+import Form from '../src/models/form.model.js'
+import Interview from '../src/models/interview.model.js'
+import Counter from '../src/models/counter.model.js'
 import request from 'supertest'
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import Association from '../src/models/association.model.js'
@@ -18,6 +22,7 @@ beforeAll(async () => {
 })
 afterAll(closeTestDb)
 beforeEach(async () => {
+  await Promise.all([Application.deleteMany({}), Form.deleteMany({}), Interview.deleteMany({}), Counter.deleteMany({ _id: { $in: ['applications', 'forms', 'interviews'] } })])
   vi.resetModules()
   app = (await import('../src/app.js')).default
 })
