@@ -2,7 +2,7 @@
  * Integration test for GET /version.
  * Focus: HTTP behavior & payload shape.
  */
-import request from 'supertest'
+import request from './helpers/adminRequest.js'
 import app from '../src/app.js'
 import { describe, it, expect } from 'vitest'
 

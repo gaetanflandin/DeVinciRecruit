@@ -4,12 +4,14 @@ import Interview from '../src/models/interview.model.js'
 import Counter from '../src/models/counter.model.js'
 import Association from '../src/models/association.model.js'
 import { openTestDb, closeTestDb } from './testDb.js'
-import request from 'supertest'
+import request from './helpers/adminRequest.js'
+import { anonymous, bearer, member, president as presidentOf, student } from './helpers/auth.js'
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let app
 let application
-const president = { 'X-Demo-Role': 'president', 'X-Demo-User-Id': 'president-1' }
+// Token of the president of association 1 (the association of the test application)
+const president = bearer(presidentOf(1, { name: 'president-1' }))
 const endpoint = id => `/api/applications/${id}/decision`
 
 beforeAll(async () => {
@@ -94,19 +96,26 @@ describe('Recruitment decisions', () => {
     }
   )
 
-  it.each([{}, { 'X-Demo-Role': 'student', 'X-Demo-User-Id': 'student-1' },
-    { 'X-Demo-Role': 'member', 'X-Demo-User-Id': 'member-1' },
-    { 'X-Demo-Role': 'admin', 'X-Demo-User-Id': 'admin-1' },
-    { 'X-Demo-Role': 'president' },
-    { 'X-Demo-Role': 'president', 'X-Demo-User-Id': ' ' }])(
-    'forbids missing or unauthorized demo identity %j', async headers => {
-      const res = await request(app).patch(endpoint(application.id)).set(headers)
-        .send({ decision: 'accepted', role: 'president', decidedBy: 'president-1' })
-      expect(res.status).toBe(403)
-      expect(res.body).toMatchObject({ error: true })
-      expect((await request(app).get(`/api/applications/${application.id}`)).body).toEqual(application)
-    }
-  )
+  it.each([
+    ['no token', {}, 401],
+    ['an invalid token', { Authorization: 'Bearer not-a-token' }, 401],
+    ['a legacy demo header', { 'X-Demo-Role': 'president', 'X-Demo-User-Id': 'president-1' }, 401],
+    ['a student', bearer(student(1, 'decision@example.com')), 403],
+    ['a board member of the association', bearer(member(1)), 403],
+    ['the president of another association', bearer(presidentOf(2)), 403]
+  ])('refuses a decision sent with %s', async (_label, headers, status) => {
+    const res = await anonymous(app).patch(endpoint(application.id)).set(headers)
+      .send({ decision: 'accepted', role: 'president', decidedBy: 'president-1' })
+    expect(res.status).toBe(status)
+    expect(res.body).toMatchObject({ error: true })
+    expect((await request(app).get(`/api/applications/${application.id}`)).body).toEqual(application)
+  })
+
+  it('records the name of the administrator who decides', async () => {
+    const res = await request(app).patch(endpoint(application.id)).send({ decision: 'rejected' })
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ status: 'rejected', decidedBy: 'Admin Test' })
+  })
   it('rejects final status changes through PUT and preserves decision metadata', async () => {
     expect((await request(app).put(`/api/applications/${application.id}`).send({ status: 'accepted' })).status).toBe(403)
     await request(app).patch(endpoint(application.id)).set(president).send({ decision: 'accepted' })

@@ -1,4 +1,6 @@
 import Association from '../models/association.model.js'
+import Account from '../models/account.model.js'
+import { canManageAssociation, forbidden } from '../middleware/auth.js'
 import { hasApplicationsForAssociation } from './application.controller.js'
 import { hasFormsForAssociation } from './form.controller.js'
 import { hasInterviewsForAssociation } from './interview.controller.js'
@@ -70,6 +72,7 @@ export async function updateAssociation (req, res, next) {
   try {
     const id = parseAssociationId(req.params.id)
     if (id === null || !(await Association.exists({ id }))) return next(notFound())
+    if (!canManageAssociation(req.user, id)) return next(forbidden())
     if (!isValidAssociation(req.body)) return next(invalidBody())
     const updated = await Association.findOneAndUpdate({ id }, pickAssociationFields(req.body), {
       returnDocument: 'after',
@@ -88,6 +91,8 @@ export async function deleteAssociation (req, res, next) {
     if (id !== null && await Association.exists({ id }) && (await hasApplicationsForAssociation(id) || await hasFormsForAssociation(id) || await hasInterviewsForAssociation(id))) return next(httpError(409, 'Association is referenced'))
     const deleted = id === null ? null : await Association.findOneAndDelete({ id })
     if (!deleted) return next(notFound())
+    // The board accounts of a deleted association are removed with it
+    await Account.deleteMany({ associationId: id })
     res.status(204).end()
   } catch (err) {
     next(err)

@@ -1,6 +1,7 @@
 import Interview from '../models/interview.model.js'
 import Student from '../models/student.model.js'
 import { findAssociationById } from './association.controller.js'
+import { canManageAssociation, forbidden } from '../middleware/auth.js'
 
 // Available rooms
 const rooms = [
@@ -80,6 +81,7 @@ export async function getInterview (req, res) {
 
 // POST create a new interview
 export async function createInterview (req, res, next) {
+  if (!canManageAssociation(req.user, req.body?.associationId)) return next(forbidden())
   const {
     associationId,
     roomId,
@@ -129,12 +131,17 @@ export async function createInterview (req, res, next) {
 export async function bookInterview (req, res, next) {
   const interview = await Interview.findOne({ id: Number(req.params.id) || -1 })
 
-  const { studentId } = req.body ?? {}
+  // A student books for themselves; the board (or an administrator) can book for a student
+  const isStudent = req.user.role === 'student'
+  const studentId = isStudent ? (req.body?.studentId ?? req.user.studentId) : req.body?.studentId
 
   if (!interview) {
     return res.status(404).json({
       error: 'Interview not found'
     })
+  }
+  if (isStudent ? Number(studentId) !== req.user.studentId : !canManageAssociation(req.user, interview.associationId)) {
+    return next(forbidden())
   }
 
   if (!studentId) {
@@ -172,11 +179,20 @@ export async function updateInterview (req, res, next) {
     })
   }
 
+  // A student can only release their own booking; the board manages its slots
+  if (!canManageAssociation(req.user, current.associationId)) {
+    if (req.user.role !== 'student' || current.studentId !== req.user.studentId || current.status !== 'booked') return next(forbidden())
+    const released = await Interview.findOneAndUpdate({ id, studentId: req.user.studentId, status: 'booked' }, { studentId: null, status: 'available' }, { returnDocument: 'after' }).select('-_id -createdAt -updatedAt').lean()
+    if (!released) return res.status(409).json({ error: 'Interview is no longer booked' })
+    return res.status(200).json(released)
+  }
+
   const updated = {
     ...current,
     ...req.body,
     id
   }
+  if (!canManageAssociation(req.user, updated.associationId)) return next(forbidden())
 
   if (
     !updated.associationId ||
@@ -213,8 +229,10 @@ export async function updateInterview (req, res, next) {
   res.status(200).json(saved)
 }
 
-export async function deleteInterview (req, res) {
-  const deleted = await Interview.findOneAndDelete({ id: Number(req.params.id) || -1 })
-  if (!deleted) return res.status(404).json({ error: 'Interview not found' })
+export async function deleteInterview (req, res, next) {
+  const interview = await Interview.findOne({ id: Number(req.params.id) || -1 }).lean()
+  if (!interview) return res.status(404).json({ error: 'Interview not found' })
+  if (!canManageAssociation(req.user, interview.associationId)) return next(forbidden())
+  await Interview.deleteOne({ id: interview.id })
   res.status(204).end()
 }

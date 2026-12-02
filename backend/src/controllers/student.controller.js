@@ -1,4 +1,6 @@
 import Student from '../models/student.model.js'
+import Account from '../models/account.model.js'
+import { canActAsStudent, forbidden, isAdmin } from '../middleware/auth.js'
 import { hasInterviewsForStudent } from './interview.controller.js'
 import {
   STUDENT_FIELDS,
@@ -77,14 +79,24 @@ export async function updateStudent (req, res, next) {
   try {
     const id = parseId(req.params.id)
     if (id === null) return res.status(404).json(NOT_FOUND)
+    if (!canActAsStudent(req.user, id)) return next(forbidden())
     if (!isValidStudentUpdate(req.body)) {
       return res.status(400).json({ error: 'Invalid fields' })
+    }
+    // The email is the login and links the applications: only an administrator can change it
+    const newEmail = req.body.email === undefined ? null : String(req.body.email).trim().toLowerCase()
+    const current = await Student.findOne({ id, ...NOT_DELETED }).select('email').lean()
+    if (!current) return res.status(404).json(NOT_FOUND)
+    if (newEmail && newEmail !== current.email) {
+      if (!isAdmin(req.user)) return next(forbidden('Only an administrator can change the email'))
+      if (await Account.exists({ email: newEmail })) return res.status(409).json(DUPLICATE)
     }
     const updated = await Student.findOneAndUpdate({ id, ...NOT_DELETED }, pickStudentFields(req.body), {
       returnDocument: 'after',
       runValidators: true
     }).select(HIDDEN_FIELDS).lean()
     if (!updated) return res.status(404).json(NOT_FOUND)
+    if (newEmail && newEmail !== current.email) await Account.updateOne({ studentId: id }, { email: newEmail })
     res.status(200).json(updated)
   } catch (err) {
     if (isDuplicateError(err)) return res.status(409).json(DUPLICATE)
@@ -97,6 +109,7 @@ export async function deleteStudent (req, res, next) {
   try {
     const id = parseId(req.params.id)
     if (id === null) return res.status(404).json(NOT_FOUND)
+    if (!canActAsStudent(req.user, id)) return next(forbidden())
     // A student booked on an interview cannot be deleted (reference integrity).
     if (await Student.exists({ id, ...NOT_DELETED }) && await hasInterviewsForStudent(id)) {
       return res.status(409).json({ error: 'Student is referenced' })

@@ -45,9 +45,13 @@ The example contains fictional values only:
 ```dotenv
 MONGODB_URI=mongodb+srv://example_user:example_password@cluster.example.mongodb.net/devincirecruit?retryWrites=true&w=majority
 PORT=3000
+JWT_SECRET=change-me
+SCHOOL_EMAIL_DOMAIN=edu.devinci.fr
 ```
 
-`MONGODB_URI` is required for the normal server. `PORT` is optional and defaults to `3000`. Atlas setup is not required for the isolated test workflow below.
+`MONGODB_URI` is required for the normal server. `PORT` is optional and defaults to `3000`. `JWT_SECRET` signs the login tokens: it is mandatory in production (outside production an insecure development secret is used, with a warning). `SCHOOL_EMAIL_DOMAIN` restricts student sign-up (default `edu.devinci.fr`).
+
+Demo accounts for the data already in the database are created with `npm run seed:accounts`: one administrator (`admin@devinci.fr`), one president per association (`president.<association-name>@devinci.fr`) and one account per existing student (their own email), all with the password `DeVinci2026!` (override with `SEED_PASSWORD`, `ADMIN_EMAIL`). Existing accounts are never modified. Atlas setup is not required for the isolated test workflow below.
 
 ```sh
 npm start            # normal server
@@ -109,6 +113,20 @@ For each resource below, `GET` and `POST` operate on the collection; `GET`, `PUT
 | Application forms | `/api/forms` |
 | Applications | `/api/applications` |
 | Interviews | `/api/interviews` |
+
+### Authentication
+
+Login returns a JWT (valid 8 hours) to send as `Authorization: Bearer <token>`. Passwords are hashed with scrypt.
+
+| Endpoint | Description |
+| --- | --- |
+| `POST /api/auth/register/student` | Student profile + account (school email, password of 8+ characters) → `{ token, user }` |
+| `POST /api/auth/register/association` | `{ association, name, email, password }`: association + its president → `{ token, user }` |
+| `POST /api/auth/login` | `{ email, password }` → `{ token, user }` |
+| `GET /api/auth/me`, `PUT /api/auth/password` | Current account; change own password |
+| `GET/POST /api/associations/:id/members`, `DELETE /api/associations/:id/members/:accountId` | Board accounts (the president adds members; only an administrator appoints or removes a president) |
+
+Roles are `student`, `member`, `president` and `admin`. Reads (`GET`) stay public. Writes require a token: a student acts on their own profile, applications (matched by email) and bookings; the board of an association manages its profile, forms, interview slots and application statuses; only its president takes the final decision; the administrator can do everything and alone creates or deletes associations through `/api/associations`. Missing or invalid tokens give `401`, insufficient rights `403`.
 
 Additional endpoints include `PATCH /api/applications/:id/decision`, `GET /api/interviews/available`, `POST /api/interviews/:id/book`, `GET /api/interviews/rooms` and `GET /api/interviews/rooms/available?date=YYYY-MM-DD&startTime=HH:mm&endTime=HH:mm`. DevOps endpoints are `GET /api`, `/health`, `/version`, `/info` and `/boom` (the last deliberately raises an error).
 

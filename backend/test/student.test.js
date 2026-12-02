@@ -1,4 +1,4 @@
-import request from 'supertest'
+import request from './helpers/adminRequest.js'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import app from '../src/app.js'
 import Student from '../src/models/student.model.js'

@@ -1,4 +1,5 @@
-import request from 'supertest'
+import request from '../helpers/adminRequest.js'
+import { bearer, president } from '../helpers/auth.js'
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import Association from '../../src/models/association.model.js'
 import Student from '../../src/models/student.model.js'
@@ -31,7 +32,7 @@ describe('MongoDB persistence of recruitment entities', () => {
     const createdForm = await request(app).post('/api/forms').send(form)
     const created = await request(app).post('/api/applications').send({ ...application, formId: createdForm.body.id })
     expect(created.status).toBe(201)
-    const decision = await request(app).patch(`/api/applications/${created.body.id}/decision`).set({ 'X-Demo-Role': 'president', 'X-Demo-User-Id': 'president-1' }).send({ decision: 'accepted' })
+    const decision = await request(app).patch(`/api/applications/${created.body.id}/decision`).set(bearer(president(1, { name: 'president-1' }))).send({ decision: 'accepted' })
     expect(decision.status).toBe(200)
     expect(await Application.findOne({ id: created.body.id }).lean()).toMatchObject({ formId: createdForm.body.id, status: 'accepted', decidedBy: 'president-1', decidedAt: expect.any(Date) })
     vi.resetModules()

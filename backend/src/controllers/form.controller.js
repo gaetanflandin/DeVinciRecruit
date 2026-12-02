@@ -1,6 +1,7 @@
 import Form from '../models/form.model.js'
 import { hasApplicationsForForm } from './application.controller.js'
 import { findAssociationById } from './association.controller.js'
+import { canManageAssociation, forbidden } from '../middleware/auth.js'
 
 export function findFormById (id) {
   return Form.findOne({ id: Number(id) }).select('-_id -createdAt -updatedAt').lean()
@@ -79,6 +80,7 @@ export function getForm (_req, res) { res.status(200).json(res.locals.form) }
 
 export async function createForm (req, res, next) {
   const profile = formFrom(req.body)
+  if (!canManageAssociation(req.user, profile.associationId)) return next(forbidden())
   if (!await findAssociationById(profile.associationId)) return next(fail(404, 'Association not found'))
   const form = await Form.create(profile)
   res.location(`/api/forms/${form.id}`).status(201).json(form)
@@ -87,14 +89,16 @@ export async function createForm (req, res, next) {
 export async function updateForm (req, res, next) {
   const profile = formFrom(req.body)
   const form = res.locals.form
+  if (!canManageAssociation(req.user, form.associationId) || !canManageAssociation(req.user, profile.associationId)) return next(forbidden())
   if (profile.associationId !== form.associationId && await hasApplicationsForForm(form.id)) return next(fail(409, 'Cannot reassign a form referenced by student applications'))
   if (!await findAssociationById(profile.associationId)) return next(fail(404, 'Association not found'))
   const updated = await Form.findOneAndUpdate({ id: form.id }, { $set: profile, ...(profile.templateId === undefined ? { $unset: { templateId: 1 } } : {}) }, { returnDocument: 'after', runValidators: true }).select('-_id -createdAt -updatedAt').lean()
   res.status(200).json(updated)
 }
 
-export async function deleteForm (_req, res, next) {
+export async function deleteForm (req, res, next) {
   const form = res.locals.form
+  if (!canManageAssociation(req.user, form.associationId)) return next(forbidden())
   if (await hasApplicationsForForm(form.id)) return next(fail(409, 'Cannot delete a form referenced by student applications'))
   await Form.deleteOne({ id: form.id })
   res.status(204).end()

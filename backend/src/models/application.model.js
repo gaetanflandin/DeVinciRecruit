@@ -1,11 +1,18 @@
 import mongoose from 'mongoose'
 import { getNextSequence } from './counter.model.js'
 
+// One answer to a question of the application form (name matches a form field)
+const answer = new mongoose.Schema({
+  name: { type: String, required: true },
+  value: { type: mongoose.Schema.Types.Mixed }
+}, { _id: false })
+
 const schema = new mongoose.Schema({
   id: { type: Number, unique: true },
   associationId: { type: Number, required: true, index: true },
   associationName: { type: String, required: true },
   formId: { type: Number, index: true },
+  answers: { type: [answer], default: undefined },
   firstName: { type: String, required: true, trim: true },
   lastName: { type: String, required: true, trim: true },
   email: { type: String, required: true, trim: true, lowercase: true },

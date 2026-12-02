@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { errorHandler } from './utils/errorHandler.js'
+import { authenticate } from './middleware/auth.js'
 import studentrouter from './routes/auto/student.route.js'
 import interviewsRouter from './routes/auto/interviews.route.js'
 
@@ -19,6 +20,8 @@ const __dirname = path.dirname(__filename)
 const app = express()
 
 app.use(express.json())
+// Reads the optional Bearer token (req.user); route guards decide what requires it
+app.use(authenticate)
 
 // Simple root + health endpoints
 app.get('/api', (_req, res) => res.json({ ok: true, message: 'Hello from CI/CD demo 👋' }))

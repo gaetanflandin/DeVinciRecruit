@@ -4,7 +4,7 @@ import Interview from '../src/models/interview.model.js'
 import Counter from '../src/models/counter.model.js'
 import Association from '../src/models/association.model.js'
 import { openTestDb, closeTestDb } from './testDb.js'
-import request from 'supertest'
+import request from './helpers/adminRequest.js'
 import { beforeAll, afterAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 
 let app
@@ -157,5 +157,35 @@ describe('Application Forms CRUD', () => {
   it('rejects a nonexistent form in an application', async () => {
     const res = await request(app).post('/api/applications').send({ associationId: 1, formId: 999, firstName: 'Alice', lastName: 'Martin', email: 'missing@example.com', year: 3, major: 'Engineering', motivation: 'I would like to help with student projects.' })
     expect(res.status).toBe(404)
+  })
+})
+
+describe('Application answers to form questions', () => {
+  const application = { associationId: 1, firstName: 'Alice', lastName: 'Martin', year: 3, major: 'Engineering', motivation: 'I would like to help with student projects.' }
+  const post = (body) => request(app).post('/api/applications').send({ ...application, email: `answers${Date.now()}${Math.random()}@example.com`, ...body })
+
+  it('stores the answers of a linked form', async () => {
+    const form = await create()
+    const res = await post({ formId: form.id, answers: [{ name: 'motivation', value: '  I love engineering  ' }] })
+    expect(res.status).toBe(201)
+    expect(res.body.answers).toEqual([{ name: 'motivation', value: 'I love engineering' }])
+  })
+
+  it('rejects invalid answers', async () => {
+    const form = await create()
+    expect((await post({ formId: form.id, answers: 'nope' })).body.error).toBe('answers must be an array')
+    expect((await post({ answers: [] })).body.error).toBe('answers require a formId')
+    expect((await post({ formId: form.id, answers: [{ name: 'unknown', value: 'x' }] })).body.error).toBe('Each answer must match a field of the form')
+    expect((await post({ formId: form.id, answers: [{ name: 'motivation', value: ' ' }] })).body.error).toBe('Missing answers for required fields')
+  })
+
+  it('updates the answers of an application', async () => {
+    const form = await create()
+    const created = await post({ formId: form.id, answers: [{ name: 'motivation', value: 'First answer' }] })
+    const url = `/api/applications/${created.body.id}`
+    expect((await request(app).put(url).send({ answers: [] })).status).toBe(400)
+    const res = await request(app).put(url).send({ answers: [{ name: 'motivation', value: 'Second answer' }] })
+    expect(res.status).toBe(200)
+    expect(res.body.answers).toEqual([{ name: 'motivation', value: 'Second answer' }])
   })
 })

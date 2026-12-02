@@ -5,6 +5,7 @@
 import Application from '../models/application.model.js'
 import { findFormById } from './form.controller.js'
 import { findAssociationById } from './association.controller.js'
+import { canLeadAssociation, canManageAssociation, forbidden, isAdmin } from '../middleware/auth.js'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const REQUIRED_FIELDS = ['associationId', 'firstName', 'lastName', 'email', 'year', 'major', 'motivation']
@@ -19,6 +20,24 @@ const validateYear = (year) =>
   Number.isInteger(year) && year >= 1 && year <= 5 ? null : 'Year must be an integer between 1 and 5'
 const validateMotivation = (motivation) =>
   clean(motivation).length >= 20 ? null : 'Motivation must be at least 20 characters'
+
+// Checks the answers to the form questions; returns an error message, or null if valid
+function validateAnswers (answers, form) {
+  if (!Array.isArray(answers)) return 'answers must be an array'
+  if (!form) return 'answers require a formId'
+  const names = form.fields.map((field) => field.name)
+  if (!answers.every((answer) => answer && names.includes(answer.name))) {
+    return 'Each answer must match a field of the form'
+  }
+  const missing = form.fields.filter(
+    (field) => field.required && !answers.some((answer) => answer.name === field.name && !isEmpty(answer.value))
+  )
+  return missing.length > 0 ? 'Missing answers for required fields' : null
+}
+
+// Keeps only name and value; text values are trimmed
+const cleanAnswers = (answers) =>
+  answers.map(({ name, value }) => ({ name, value: typeof value === 'string' ? clean(value) : value }))
 
 // Used by forms.route.js: a form cannot be deleted while applications reference it
 export function hasApplicationsForForm (formId) {
@@ -72,11 +91,18 @@ export async function createApplication (req, res, next) {
     return res.status(404).json({ error: 'Association not found' })
   }
 
+  let form = null
   if (body.formId !== undefined) {
     if (!Number.isSafeInteger(body.formId) || body.formId < 1) return res.status(400).json({ error: 'Invalid formId' })
-    const form = await findFormById(body.formId)
+    form = await findFormById(body.formId)
     if (!form) return res.status(404).json({ error: 'Application form not found' })
     if (form.associationId !== association.id) return res.status(400).json({ error: 'Form does not belong to association' })
+  }
+
+  // Answers are optional; when sent, they must match the form questions
+  if (body.answers !== undefined) {
+    const answersError = validateAnswers(body.answers, form)
+    if (answersError) return res.status(400).json({ error: answersError })
   }
 
   // Accepts 4 or "4" (the students route stores year as a string)
@@ -88,6 +114,10 @@ export async function createApplication (req, res, next) {
   }
 
   const email = clean(body.email).toLowerCase()
+  // A student applies in their own name (applications are linked to students by email)
+  if (req.user.role === 'student' && email !== req.user.email) {
+    return next(forbidden('You can only apply with your own email'))
+  }
   if (await isDuplicate(email, association.id)) {
     return res
       .status(409)
@@ -98,6 +128,7 @@ export async function createApplication (req, res, next) {
     associationId: association.id,
     associationName: association.name,
     ...(body.formId !== undefined ? { formId: body.formId } : {}),
+    ...(body.answers !== undefined ? { answers: cleanAnswers(body.answers) } : {}),
     firstName: clean(body.firstName),
     lastName: clean(body.lastName),
     email,
@@ -119,13 +150,23 @@ export async function createApplication (req, res, next) {
 }
 
 // PUT update an application (e.g. the association changes its status)
-export async function updateApplication (req, res) {
+export async function updateApplication (req, res, next) {
   const current = await Application.findOne({ id: Number(req.params.id) || -1 }).select('-_id').lean()
   if (!current) {
     return res.status(404).json({ error: 'Application not found' })
   }
 
   const body = req.body ?? {}
+  // The association's board manages the status; the student can only edit their own application
+  const isBoard = canManageAssociation(req.user, current.associationId)
+  const isOwner = req.user.role === 'student' && req.user.email === current.email
+  if (!isBoard && !isOwner) return next(forbidden())
+  if (body.status !== undefined && body.status !== current.status && !isBoard) {
+    return next(forbidden('Only the association can change the status'))
+  }
+  if (body.email !== undefined && clean(body.email).toLowerCase() !== current.email && !isAdmin(req.user)) {
+    return next(forbidden('Only an administrator can change the email'))
+  }
   const updated = { ...current }
 
   // Text fields that can be updated
@@ -157,6 +198,13 @@ export async function updateApplication (req, res) {
     updated.motivation = clean(body.motivation)
   }
 
+  if (body.answers !== undefined) {
+    const form = current.formId != null ? await findFormById(current.formId) : null
+    const error = validateAnswers(body.answers, form)
+    if (error) return res.status(400).json({ error })
+    updated.answers = cleanAnswers(body.answers)
+  }
+
   if (body.status !== undefined) {
     if (!STATUSES.includes(body.status)) {
       return res.status(400).json({ error: `Status must be one of: ${STATUSES.join(', ')}` })
@@ -184,13 +232,8 @@ export async function updateApplication (req, res) {
   }
 }
 
-// PATCH a recruitment decision (DEMO ONLY: headers simulate identity and role)
+// PATCH a recruitment decision: reserved to the president of the association (or an administrator)
 export async function decideApplication (req, res, next) {
-  const decidedBy = req.get('X-Demo-User-Id')?.trim()
-  if (req.get('X-Demo-Role') !== 'president' || !decidedBy) {
-    return next(Object.assign(new Error('A demo president identity is required'), { status: 403 }))
-  }
-
   const id = Number(req.params.id)
   const application = /^[1-9]\d*$/.test(req.params.id) && Number.isSafeInteger(id)
     ? await Application.findOne({ id })
@@ -198,6 +241,10 @@ export async function decideApplication (req, res, next) {
   if (!application) {
     return next(Object.assign(new Error('Application not found'), { status: 404 }))
   }
+  if (!canLeadAssociation(req.user, application.associationId)) {
+    return next(forbidden('Only the president of the association can decide'))
+  }
+  const decidedBy = req.user.name
 
   const decision = req.body?.decision
   if (!['accepted', 'rejected', 'pending'].includes(decision)) {
@@ -220,8 +267,12 @@ export async function decideApplication (req, res, next) {
 }
 
 // DELETE an application
-export async function deleteApplication (req, res) {
-  const deleted = await Application.findOneAndDelete({ id: Number(req.params.id) || -1 })
-  if (!deleted) return res.status(404).json({ error: 'Application not found' })
+// DELETE an application: the student withdraws it (or an administrator removes it)
+export async function deleteApplication (req, res, next) {
+  const application = await Application.findOne({ id: Number(req.params.id) || -1 }).lean()
+  if (!application) return res.status(404).json({ error: 'Application not found' })
+  const isOwner = req.user.role === 'student' && req.user.email === application.email
+  if (!isOwner && !isAdmin(req.user)) return next(forbidden())
+  await Application.deleteOne({ id: application.id })
   res.status(204).end()
 }

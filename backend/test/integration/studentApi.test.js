@@ -1,5 +1,5 @@
 // test/integration/studentApi.test.js
-import request from 'supertest'
+import request from '../helpers/adminRequest.js'
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import app from '../../src/app.js'
 import Student from '../../src/models/student.model.js'
